@@ -72,7 +72,8 @@ const FTAUX=[['tcc','Encadrant (CDT)',14],['tra','Responsable d’affaires',6],[
 const FTHINT={tcc:'Fiche : minimum 14 %',tra:'Fiche : minimum 6 %',tet:'Fiche : 1 %, ou 6 % si étude nécessaire'};
 /* autres postes de la fiche, comptés à 1,00 (sans rendement) */
 const FAUTRES=[['moy','Moyens de chantier : échafaudage, baraques (€)'],['fch','Frais de chantier : installation, nacelle, assurance, bureau de contrôle, transport… (€)'],['hdv','Heures frais de devis / études (66 €/h)']];
-const ftx=(f,k)=>f&&f[k]!=null&&f[k]!==''?f[k]:FTAUX.find(x=>x[0]===k)[2];
+const FTED=['tcc','tra','tet']; /* seuls ces taux se règlent ; frais divers et frais généraux restent ceux de la fiche */
+const ftx=(f,k)=>FTED.includes(k)&&f&&f[k]!=null&&f[k]!==''?f[k]:FTAUX.find(x=>x[0]===k)[2];
 function fapv(f){if(!f||!f.pv)return null;
  const ps=(f.pan||0)*1.2,mo=((f.hc||0)*50+(f.hch||0)*56)*1.2,sst=(f.sts||[]).reduce((a,x)=>a+(x&&x.mt||0)*(x&&x.coef||1),0)+(f.st||0),au=sst+(f.moy||0)+(f.fch||0)+(f.hdv||0)*66,st=mo+(f.fo||0)+ps+au,pct=(ftx(f,'tcc')+ftx(f,'tra')+ftx(f,'tet')+ftx(f,'tfd'))/100,fg=ftx(f,'tfg')/100;
  const prc=st+f.pv*pct,mb=f.pv-prc,mbp=mb/f.pv*100,k=1-pct-fg;
@@ -179,9 +180,9 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
   <div class="form2"><label>Total devis HT (€)<input data-f="pv" inputmode="decimal" value="${F('pv')}"></label><label>Fournitures Batiprix en débours (€)<input data-f="fo" inputmode="decimal" placeholder="0 = aucun débours" value="${F('fo')}"></label>
   <label>Heures compagnon<input data-f="hc" inputmode="decimal" value="${F('hc')}"></label><label>Heures chef de chantier<input data-f="hch" inputmode="decimal" value="${F('hch')}"></label>
   <label>Panier REXEL / SONEPAR (€)<input data-f="pan" inputmode="decimal" value="${F('pan')}"></label><label>N° de devis<input data-g="devis" value="${esc(d.devis)}"></label></div>
-  <details class="ftaux" style="margin-top:12px" open><summary style="cursor:pointer;font-weight:600">Taux du chiffrage (% du prix de vente) : ${FTAUX.map(([k,,v])=>fr(ftx(d.fapv,k),1)+' %').join(' · ')}</summary>
-  <div class="form2" style="margin-top:8px">${FTAUX.map(([k,l,v])=>`<label>${l} (%)<span class="tstep" style="display:flex;gap:6px;align-items:center"><button type="button" class="btn sm gh" data-tstep="${k}|-0.5" aria-label="Baisser de 0,5 %" style="flex:none;min-width:40px">−</button><input data-f="${k}" inputmode="decimal" placeholder="${fr(v,1)}" value="${F(k)}" style="text-align:center"><button type="button" class="btn sm gh" data-tstep="${k}|0.5" aria-label="Monter de 0,5 %" style="flex:none;min-width:40px">+</button></span>${FTHINT[k]?`<span class="mut" style="font-weight:400;font-size:12px">${FTHINT[k]}</span>`:''}</label>`).join('')}</div>
-  <div class="mut">Laissez vide pour garder le taux de la fiche vierge (indiqué en gris dans la case).</div></details>
+  <details class="ftaux" style="margin-top:12px" open><summary style="cursor:pointer;font-weight:600">Taux du chiffrage (% du prix de vente) : ${FTAUX.filter(([k])=>FTED.includes(k)).map(([k,l])=>l.split(' (')[0]+' '+fr(ftx(d.fapv,k),1)+' %').join(' · ')}</summary>
+  <div class="form2" style="margin-top:8px">${FTAUX.filter(([k])=>FTED.includes(k)).map(([k,l,v])=>`<label>${l} (%)<span class="tstep" style="display:flex;gap:6px;align-items:center"><button type="button" class="btn sm gh" data-tstep="${k}|-0.5" aria-label="Baisser de 0,5 %" style="flex:none;min-width:40px">−</button><input data-f="${k}" inputmode="decimal" placeholder="${fr(v,1)}" value="${F(k)}" style="text-align:center"><button type="button" class="btn sm gh" data-tstep="${k}|0.5" aria-label="Monter de 0,5 %" style="flex:none;min-width:40px">+</button></span>${FTHINT[k]?`<span class="mut" style="font-weight:400;font-size:12px">${FTHINT[k]}</span>`:''}</label>`).join('')}</div>
+  <div class="mut">Laissez vide pour garder le taux de la fiche vierge (indiqué en gris dans la case). Frais divers 5,5 % et frais généraux 21,2 % : fixes, comme sur la fiche.</div></details>
   ${stsHtml(d)}
   <details class="ftaux" style="margin-top:8px" ${FAUTRES.some(([k])=>F(k)!=='')?'open':''}><summary style="cursor:pointer;font-weight:600">Autres postes : moyens et frais de chantier</summary>
   <div class="form2" style="margin-top:8px">${FAUTRES.map(([k,l])=>`<label>${l}<input data-f="${k}" inputmode="decimal" value="${F(k)}"></label>`).join('')}</div></details>
@@ -834,7 +835,7 @@ document.addEventListener('drop',e=>{const zs=e.target.closest('.dropsts');if(zs
 document.addEventListener('input',e=>{const el=e.target;
  if(el.id==='lsearch'){ui.ls=el.value;const p=el.selectionStart;render();const n=$('lsearch');n.focus();n.setSelectionRange(p,p)}
  else if(el.dataset.f){const d=mut('dossiers',route().slice(8));const g=k=>num(document.querySelector(`[data-f="${k}"]`).value);
-  const tx={};FTAUX.forEach(([k])=>{const v=document.querySelector(`[data-f="${k}"]`).value.trim();if(v!=='')tx[k]=num(v)});
+  const tx={};FTED.forEach(k=>{const i=document.querySelector(`[data-f="${k}"]`);const v=i?i.value.trim():'';if(v!=='')tx[k]=num(v)});
   FAUTRES.forEach(([k])=>{const v=g(k);if(v)tx[k]=v});
   const sts=d.fapv&&d.fapv.sts&&d.fapv.sts.length?{sts:d.fapv.sts}:{};
   d.fapv=g('pv')||sts.sts?{pv:g('pv'),fo:g('fo'),hc:g('hc'),hch:g('hch'),pan:g('pan'),...tx,...sts}:null;$('verd').innerHTML=verdHtml(fapv(d.fapv));put('dossiers',d,800)}
