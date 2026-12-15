@@ -5,7 +5,7 @@ Application de gestion de chantier (version ordinateur et téléphone) : demande
 Site statique (HTML, CSS, JavaScript) : aucune installation, aucun serveur.
 
 ## Ouvrir l'application
-- En ligne (GitHub Pages) : `https://mircedric13105-del.github.io/chantiers-sbe/`
+- En ligne (GitHub Pages) : `https://mircedric13105-del.github.io/Chantiers-sbe/`
 - Affichage ordinateur forcé : ajouter `#version-ordinateur` à l'adresse
 - Affichage téléphone forcé : ajouter `#version-telephone` à l'adresse
 
