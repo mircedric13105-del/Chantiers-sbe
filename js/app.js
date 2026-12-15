@@ -47,7 +47,7 @@ async function initStore(){
  COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{clearTimeout(to);const m=new Map();
   snap.docs.forEach(d=>m.set(d.id??(d.ref&&d.ref.id),d.data()));
   for(const[k,v]of pend)if(k.startsWith(c+'/'))m.set(k.slice(c.length+1),v);
-  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';if(!D.lycees.size&&!D.zones.size)for(const[c2,o]of Object.entries(DEPART))for(const[k,v]of Object.entries(o))put(c2,{id:k,...v});setTimeout(()=>all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)}),1500);render()}}else schedule()},
+  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';if(!D.lycees.size&&!D.zones.size)for(const[c2,o]of Object.entries(DEPART))for(const[k,v]of Object.entries(o))put(c2,{id:k,...v});setTimeout(()=>{all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)});try{importDevis()}catch(e){console.error(e)}},1500);render()}}else schedule()},
  err=>{clearTimeout(to);syncErr=String(err&&err.message||err);if(mode==='wait'){mode='db';render()}else paintNav()}));
 }
 let rq=0,later=false;
@@ -155,6 +155,31 @@ function vDemandes(){const D0=all('dossiers').filter(d=>d.etape<=2);
  <table class="stack" style="margin-top:8px;table-layout:fixed"><colgroup><col style="width:11%"><col style="width:31%"><col style="width:16%"><col style="width:13%"><col style="width:11%"><col style="width:9%"><col style="width:9%"></colgroup><thead><tr><th>Reçue</th><th>Objet</th><th>Demandeur</th><th>Étape</th><th>Échéance</th><th class="n">Heures est.</th><th></th></tr></thead><tbody>
  ${progGroups(L.map(d=>({d}))).map(([l,G])=>`<tr class="lgh"><td colspan="7"><b>${esc(l.nom)}</b> <span class="mut">${esc(l.ville||'')}</span><span class="tgn">${G.length}</span></td></tr>`+G.map(({d})=>`<tr><td data-l="Reçue">${dcourt(d.recu||d.cree)}</td><td data-l="Objet"><b>${esc(objCourt(d.objet,l))}</b></td><td data-l="Demandeur">${esc(d.demandeur)||'<span class="mut">—</span>'}</td><td data-l="Étape"><span class="pill ${['p-o','p-b','p-b'][d.etape]}">${STEPS[d.etape]}</span></td><td data-l="Échéance">${d.ech?dcourt(d.ech):'—'}</td><td class="n" data-l="Heures">${hEst(d)?fr(hEst(d))+' h':'—'}</td><td><a class="btn sm gh" href="#dossier-${d.id}">Ouvrir</a></td></tr>`).join('')).join('')||'<tr><td colspan="7" class="empty">Aucune demande en cours sur cette zone.</td></tr>'}</tbody></table></div>`}).join('')||'<div class="card empty">Créez d’abord vos zones dans « Zones et lycées ».</div>'}`}
 
+/* import ponctuel : devis déjà envoyés (chrono devis 2026) */
+const IMP_DEVIS=[
+['2026F-0605','2026-09-22','Julien CALVO','ING Conseils','emperi','Visiophonie',23650.98],
+['2026F-0611','2026-08-14','Julien CALVO','ING Conseils','rol tanguy','Relamping RDC',13709.27],
+['2026F-0615','2026-08-14','Julien CALVO','ING Conseils','rol tanguy','Relamping étage',12164.58],
+['2026F-0701','2026-12-08','Julien CALVO','Région Ouest A','rol tanguy','Levée de réserves 2026',7348.32],
+['2026F-0755','2026-08-13','Baptiste HUBERT','ING Bat','lurcat','Vestiaires',392.43],
+['2026F-0758','2026-08-13','Baptiste HUBERT','ING Bat','bleriot','Levées de réserves',2380.09],
+['2026F-0759','2026-07-31','Baptiste HUBERT','ING Bat','bleriot','Sous-sol demi-pension',1603.72],
+['2026F-0760','2026-07-31','Baptiste HUBERT','ING Bat','bleriot','PC atelier chaudronnerie',1250.66],
+['2026F-0863','2026-07-07','Julien COULOMB','lei13','alpilles|saint-remy','Travaux 3 logements',11439.73],
+['2026F-1103','2026-09-11','Lucas JOUANDO','Région Ouest A','langevin','Brasseur d’air demi-pension indice B',26403.97],
+['2026F-1399','2026-11-17','MANDRAGOLA','Région Ouest A','lurcat','Brasseur d’air',83978.64],
+['2026F-1402','2026-12-08','B. HUBERT','Région Ouest A','langevin','Interphone',3297.92]];
+const IMP_FALL={emperi:'l09','rol tanguy':'l17',lurcat:'l05',bleriot:'l14','alpilles|saint-remy':'l10',langevin:'l04'};
+const normTxt=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[-'’]/g,' ').replace(/\s+/g,' ').trim();
+function importDevis(){const c=cfg();if((c.imports||[]).includes('chrono2026a'))return;
+ const L=all('lycees');let n=0;
+ for(const [num,date,cli,marche,key,obj,mt] of IMP_DEVIS){const id='imp'+num.replace(/\W/g,'');
+  if(get('dossiers',id)||all('dossiers').some(d=>normTxt(d.devis)===normTxt(num)))continue;
+  const [nk,vk]=key.split('|');let l=L.find(x=>normTxt(x.nom).includes(nk)&&(!vk||normTxt(x.ville).includes(vk)));if(!l&&get('lycees',IMP_FALL[key]))l=get('lycees',IMP_FALL[key]);if(!l)continue;
+  const r=relanceDate(date);
+  put('dossiers',{id,etape:2,devis:num,cree:date,recu:date,devisEnv:date,lyc:l.id,objet:obj,demandeur:cli+' ('+marche+')',tech:'',fapv:{pv:mt},bc:null,panier:[],autoc:[],pv:null,visite:'',ech:'',hEst:0,importe:true});
+  put('taches',{id:'k'+id,titre:'Devis à relancer',doss:id,type:'Devis',cree:r,des:r,ech:'',done:false});n++}
+ const x=get('cfg','main')?mut('cfg','main'):{...c};x.imports=[...(x.imports||[]),'chrono2026a'];put('cfg',x);if(n){ui.msg=n+' devis envoyés importés du chrono devis 2026 (étape « Devis envoyé »).';render()}}
 /* ---------- Dossiers ---------- */
 function vDossiers(){const fl=ui.lf?lyc(ui.lf):null;
  const L=all('dossiers').filter(d=>ui.lf?d.lyc===ui.lf:inZf(dzone(d)));
