@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chantiers SBE</title>
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+#login{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#f4f3ef;padding:20px}
+#login[hidden]{display:none}
+#login form{background:#fff;border-radius:14px;padding:28px 24px;width:100%;max-width:360px;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+#login img{width:180px;display:block;margin:0 auto 18px}
+#login h1{font-size:18px;text-align:center;margin:0 0 18px}
+#login label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+#login input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #ccc;border-radius:8px}
+#login button{width:100%;margin-top:18px;font:inherit;font-weight:700;font-size:16px;padding:12px;border:0;border-radius:8px;background:#F0AF00;color:#1d1d1b;cursor:pointer}
+#login .lmsg{min-height:20px;margin-top:10px;color:#b3261e;font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<div id="login" hidden><form>
+<img src="logo.png" alt="Spie batignolles énergie">
+<h1>Chantiers SBE</h1>
+<label for="lem">E-mail</label><input id="lem" name="email" type="email" autocomplete="username" required>
+<label for="lpw">Mot de passe</label><input id="lpw" name="pass" type="password" autocomplete="current-password" required>
+<button type="submit">Se connecter</button>
+<div class="lmsg"></div>
+</form></div>
+<div class="app">
+<nav id="nav"></nav>
+<main id="main"><p class="mut">Connexion aux données…</p></main>
+</div>
+<dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
+<script src="lib/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/en-ligne.js"></script>
+</body>
+</html>
