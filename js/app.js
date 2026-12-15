@@ -74,7 +74,7 @@ const FTHINT={tcc:'Fiche : minimum 14 %',tra:'Fiche : minimum 6 %',tet:'Fiche : 
 const FAUTRES=[['moy','Moyens de chantier : échafaudage, baraques (€)'],['fch','Frais de chantier : installation, nacelle, assurance, bureau de contrôle, transport… (€)'],['hdv','Heures frais de devis / études (66 €/h)']];
 const ftx=(f,k)=>f&&f[k]!=null&&f[k]!==''?f[k]:FTAUX.find(x=>x[0]===k)[2];
 function fapv(f){if(!f||!f.pv)return null;
- const ps=(f.pan||0)*1.2,mo=((f.hc||0)*50+(f.hch||0)*56)*1.2,sst=(f.sts||[]).reduce((a,x)=>a+(x.mt||0)*(x.coef||1),0)+(f.st||0),au=sst+(f.moy||0)+(f.fch||0)+(f.hdv||0)*66,st=mo+(f.fo||0)+ps+au,pct=(ftx(f,'tcc')+ftx(f,'tra')+ftx(f,'tet')+ftx(f,'tfd'))/100,fg=ftx(f,'tfg')/100;
+ const ps=(f.pan||0)*1.2,mo=((f.hc||0)*50+(f.hch||0)*56)*1.2,sst=(f.sts||[]).reduce((a,x)=>a+(x&&x.mt||0)*(x&&x.coef||1),0)+(f.st||0),au=sst+(f.moy||0)+(f.fch||0)+(f.hdv||0)*66,st=mo+(f.fo||0)+ps+au,pct=(ftx(f,'tcc')+ftx(f,'tra')+ftx(f,'tet')+ftx(f,'tfd'))/100,fg=ftx(f,'tfg')/100;
  const prc=st+f.pv*pct,mb=f.pv-prc,mbp=mb/f.pv*100,k=1-pct-fg;
  return {mo,ps,au,sst,fo:f.fo||0,enc:f.pv*(ftx(f,'tcc')+ftx(f,'tra'))/100,etu:f.pv*ftx(f,'tet')/100,fdiv:f.pv*ftx(f,'tfd')/100,fgen:f.pv*fg,st,prc,mb,mbp,mn:f.pv-prc-f.pv*fg,mnp:(f.pv-prc-f.pv*fg)/f.pv*100,ok:mbp>=21.2-1e-9,pvMin:st/k,hMax:Math.max(0,(f.pv*k-(f.fo||0)-ps-au-(f.hch||0)*56*1.2)/60)}}
 const hEst=d=>d.hEst||(d.fapv?(d.fapv.hc||0)+(d.fapv.hch||0):0);
@@ -206,7 +206,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  <button class="btn gh" data-a="deldos" style="color:var(--r);border-color:var(--r-l)">Supprimer ce dossier</button>
  </div></div>`}`}
 /* chiffrage sous-traitance (lignes ST de la FAPV) */
-function stsHtml(d){const L=(d.fapv&&d.fapv.sts)||[],S=all('techs').filter(t=>t.st).sort((a,b)=>a.nom.localeCompare(b.nom)),D=docsOf(d.id).filter(x=>x.type==='Devis sous-traitant');
+function stsHtml(d){const L=((d.fapv&&d.fapv.sts)||[]).map(x=>x||{}),S=all('techs').filter(t=>t.st).sort((a,b)=>a.nom.localeCompare(b.nom)),D=docsOf(d.id).filter(x=>x.type==='Devis sous-traitant');
  return `<div class="stsbox" style="margin-top:14px;border:2px solid var(--line);border-radius:10px;padding:12px">
  <div class="row" style="justify-content:space-between;align-items:center"><b>Chiffrage sous-traitance</b><span class="mut">Total : <b id="ststot">${eur(L.reduce((a,x)=>a+(x.mt||0)*(x.coef||1),0))}</b></span></div>
  ${L.map((x,i)=>`<div class="form2" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)">
@@ -659,7 +659,9 @@ function render(){{const h=route();if(h==='version-telephone'||h==='version-ordi
  if(!me&&isMobile()){m.innerHTML=pickHtml();return}
  if(me&&me.role==='tech'){if(!tech(me.tech)){setMe(null);return render()}ui.curDos=ui.cur;m.innerHTML=vPhone(false);ui.msg='';if(ui.tv==='pv')initSig();initViewer();showPage();return}
  ui.curDos=r.startsWith('dossier-')?r.slice(8):r==='telephone'?ui.cur:'';
- const page=cdtMob()?(r==='dossiers'?vDossiersMob():r==='compte'?vCompte():r==='planning'?vPlanMob():r==='agenda'?vAgenda(true):r.startsWith('dossier-')&&get('dossiers',r.slice(8))?vVisiteMob(get('dossiers',r.slice(8))):r.startsWith('rv-')?vRV(r.slice(3)):vVisites()):r==='accueil'?vAccueil():r==='agenda'?vAgenda(false):r==='jour'?vJour():r==='plus'?vPlus():r==='demandes'?vDemandes():r==='dossiers'?vDossiers():r==='lycees'?vLycees():r==='planning'?vPlanning():r==='equipe'?vEquipe():r==='commandes'?vCommandes():r==='points'?vPointsAll():r.startsWith('rapport-')?vRapport(r.slice(8)):r.startsWith('levee-')?vLevee(r.slice(6)):r.startsWith('rv-')?vRV(r.slice(3)):r==='telephone'?(ui.pmode==='cdt'?phoneHead()+cdtPreview():vPhone(true)):r.startsWith('dossier-')?vDossier(r.slice(8)):r.startsWith('imprimer-')?vPrint(r.slice(9)):vTaches();
+ let page;try{
+ page=cdtMob()?(r==='dossiers'?vDossiersMob():r==='compte'?vCompte():r==='planning'?vPlanMob():r==='agenda'?vAgenda(true):r.startsWith('dossier-')&&get('dossiers',r.slice(8))?vVisiteMob(get('dossiers',r.slice(8))):r.startsWith('rv-')?vRV(r.slice(3)):vVisites()):r==='accueil'?vAccueil():r==='agenda'?vAgenda(false):r==='jour'?vJour():r==='plus'?vPlus():r==='demandes'?vDemandes():r==='dossiers'?vDossiers():r==='lycees'?vLycees():r==='planning'?vPlanning():r==='equipe'?vEquipe():r==='commandes'?vCommandes():r==='points'?vPointsAll():r.startsWith('rapport-')?vRapport(r.slice(8)):r.startsWith('levee-')?vLevee(r.slice(6)):r.startsWith('rv-')?vRV(r.slice(3)):r==='telephone'?(ui.pmode==='cdt'?phoneHead()+cdtPreview():vPhone(true)):r.startsWith('dossier-')?vDossier(r.slice(8)):r.startsWith('imprimer-')?vPrint(r.slice(9)):vTaches();
+ }catch(e){console.error(e);page=`<div class="card" style="max-width:640px"><h2>Cette page ne s’affiche pas</h2><div>Une donnée de ce dossier pose problème. Envoyez une capture de ce message pour la correction :</div><pre style="white-space:pre-wrap;font-size:12px;background:var(--line2);padding:8px;border-radius:8px">${esc(r)}\n${esc(e&&e.message||e)}\n${esc((e&&e.stack||'').split('\n').slice(1,3).join('\n'))}</pre><a class="btn" href="#dossiers">Retour aux dossiers</a></div>`}
  m.innerHTML=page+(cdtMob()?bnavHtml():'');
  labelStack();showPage();
  ui.msg='';if(r==='telephone'&&ui.tv==='pv')initSig();initViewer();
