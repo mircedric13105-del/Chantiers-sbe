@@ -157,3 +157,5 @@ html:has(body.cm){scroll-padding-bottom:110px}body.cm main{padding-bottom:96px}b
 @media print{nav,.bnav,.head .btn,.head a.btn,[data-printrv],.tabs,.noprint{display:none!important}.pvr textarea,.pvr input{border:1px solid #999!important}main{padding:0!important;max-width:none!important}body{background:#fff}.print{box-shadow:none;border:0}}
 .devenv{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px;border:2px solid var(--line);border-radius:10px;cursor:pointer;font-weight:400}.devenv.on{border-color:var(--g);background:var(--g-l)}.devenv input{width:22px;height:22px;min-height:22px;margin:0;flex:none}
 .tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--sbe-l);color:var(--sbe-d)}
+
+.hbtn{border:1px dashed var(--line);background:transparent;border-radius:6px;padding:0 6px;min-height:24px;font:inherit;font-size:12px;font-weight:600;color:inherit;cursor:pointer}.hbtn:hover{border-color:var(--sbe);background:#fff8e0}
