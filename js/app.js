@@ -70,12 +70,12 @@ const mine=z=>{const m=cfg().mesZones||[];return !m.length||m.includes(z)};
 /* taux FAPV (en % du prix de vente), modifiables par dossier comme dans l'onglet FAPV d'Excel */
 const FTAUX=[['tcc','Encadrant (CDT)',14],['tra','Responsable d’affaires',6],['tet','Bureau d’études',1],['tfd','Frais divers (étude 1,5 + directeur 2 + agence 2)',5.5],['tfg','Frais généraux (holding, DR, DOP, DEX, RA)',21.2]];
 /* autres postes de la fiche, comptés à 1,00 (sans rendement) */
-const FAUTRES=[['st','Sous-traitants (€)'],['moy','Moyens de chantier : échafaudage, baraques (€)'],['fch','Frais de chantier : installation, nacelle, assurance, bureau de contrôle, transport… (€)'],['hdv','Heures frais de devis / études (66 €/h)']];
+const FAUTRES=[['moy','Moyens de chantier : échafaudage, baraques (€)'],['fch','Frais de chantier : installation, nacelle, assurance, bureau de contrôle, transport… (€)'],['hdv','Heures frais de devis / études (66 €/h)']];
 const ftx=(f,k)=>f&&f[k]!=null&&f[k]!==''?f[k]:FTAUX.find(x=>x[0]===k)[2];
 function fapv(f){if(!f||!f.pv)return null;
- const ps=(f.pan||0)*1.2,mo=((f.hc||0)*50+(f.hch||0)*56)*1.2,au=(f.st||0)+(f.moy||0)+(f.fch||0)+(f.hdv||0)*66,st=mo+(f.fo||0)+ps+au,pct=(ftx(f,'tcc')+ftx(f,'tra')+ftx(f,'tet')+ftx(f,'tfd'))/100,fg=ftx(f,'tfg')/100;
+ const ps=(f.pan||0)*1.2,mo=((f.hc||0)*50+(f.hch||0)*56)*1.2,sst=(f.sts||[]).reduce((a,x)=>a+(x.mt||0)*(x.coef||1),0)+(f.st||0),au=sst+(f.moy||0)+(f.fch||0)+(f.hdv||0)*66,st=mo+(f.fo||0)+ps+au,pct=(ftx(f,'tcc')+ftx(f,'tra')+ftx(f,'tet')+ftx(f,'tfd'))/100,fg=ftx(f,'tfg')/100;
  const prc=st+f.pv*pct,mb=f.pv-prc,mbp=mb/f.pv*100,k=1-pct-fg;
- return {mo,ps,au,fo:f.fo||0,enc:f.pv*(ftx(f,'tcc')+ftx(f,'tra'))/100,etu:f.pv*ftx(f,'tet')/100,fdiv:f.pv*ftx(f,'tfd')/100,fgen:f.pv*fg,st,prc,mb,mbp,mn:f.pv-prc-f.pv*fg,mnp:(f.pv-prc-f.pv*fg)/f.pv*100,ok:mbp>=21.2-1e-9,pvMin:st/k,hMax:Math.max(0,(f.pv*k-(f.fo||0)-ps-au-(f.hch||0)*56*1.2)/60)}}
+ return {mo,ps,au,sst,fo:f.fo||0,enc:f.pv*(ftx(f,'tcc')+ftx(f,'tra'))/100,etu:f.pv*ftx(f,'tet')/100,fdiv:f.pv*ftx(f,'tfd')/100,fgen:f.pv*fg,st,prc,mb,mbp,mn:f.pv-prc-f.pv*fg,mnp:(f.pv-prc-f.pv*fg)/f.pv*100,ok:mbp>=21.2-1e-9,pvMin:st/k,hMax:Math.max(0,(f.pv*k-(f.fo||0)-ps-au-(f.hch||0)*56*1.2)/60)}}
 const hEst=d=>d.hEst||(d.fapv?(d.fapv.hc||0)+(d.fapv.hch||0):0);
 const hPlan=id=>all('affect').filter(a=>a.doss===id).reduce((s,a)=>s+(a.h||0),0);
 const tVis=t=>{if(t.des&&pd(t.des)>TODAY)return false;if(!t.done&&t.titre==='Devis à relancer'){const d=get('dossiers',t.doss);if(d&&d.etape<2)return false}return true};
@@ -181,7 +181,8 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
   <details class="ftaux" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Taux du chiffrage (% du prix de vente) : ${FTAUX.map(([k,,v])=>fr(ftx(d.fapv,k),1)+' %').join(' · ')}</summary>
   <div class="form2" style="margin-top:8px">${FTAUX.map(([k,l,v])=>`<label>${l} (%)<input data-f="${k}" inputmode="decimal" placeholder="${fr(v,1)}" value="${F(k)}"></label>`).join('')}</div>
   <div class="mut">Laissez vide pour garder le taux de la fiche vierge (indiqué en gris dans la case).</div></details>
-  <details class="ftaux" style="margin-top:8px" ${FAUTRES.some(([k])=>F(k)!=='')?'open':''}><summary style="cursor:pointer;font-weight:600">Autres postes : sous-traitants, moyens et frais de chantier</summary>
+  ${stsHtml(d)}
+  <details class="ftaux" style="margin-top:8px" ${FAUTRES.some(([k])=>F(k)!=='')?'open':''}><summary style="cursor:pointer;font-weight:600">Autres postes : moyens et frais de chantier</summary>
   <div class="form2" style="margin-top:8px">${FAUTRES.map(([k,l])=>`<label>${l}<input data-f="${k}" inputmode="decimal" value="${F(k)}"></label>`).join('')}</div></details>
   <div id="verd" style="margin-top:14px">${verdHtml(f)}</div>
   ${d.etape<=2?`<label class="devenv ${d.devisEnv?'on':''}"><input type="checkbox" data-devenv ${d.devisEnv?'checked':''}><span><b>Devis envoyé au client</b>${d.devisEnv?`<br><span class="mut">Envoyé le ${dfr(d.devisEnv)} · relance dans vos tâches le ${dfr(relanceDate(d.devisEnv))}</span>`:'<br><span class="mut">Cochez quand le devis est parti : une relance apparaîtra dans vos tâches 1 mois après.</span>'}</span></label>`:d.devisEnv?`<div class="mut" style="margin-top:10px">Devis envoyé le ${dfr(d.devisEnv)}.</div>`:''}
@@ -203,9 +204,23 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  ${pan.length?`<div class="card"><h2>Panier de commande</h2>${pan.map(p=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(p.art)} × ${esc(p.qte)}</span>${stPill(p.st)}</div>`).join('')}<a class="btn sm gh" style="margin-top:10px" href="#commandes">Voir les commandes</a></div>`:''}
  <button class="btn gh" data-a="deldos" style="color:var(--r);border-color:var(--r-l)">Supprimer ce dossier</button>
  </div></div>`}`}
+/* chiffrage sous-traitance (lignes ST de la FAPV) */
+function stsHtml(d){const L=(d.fapv&&d.fapv.sts)||[],S=all('techs').filter(t=>t.st).sort((a,b)=>a.nom.localeCompare(b.nom)),D=docsOf(d.id).filter(x=>x.type==='Devis sous-traitant');
+ return `<div class="stsbox" style="margin-top:14px;border:2px solid var(--line);border-radius:10px;padding:12px">
+ <div class="row" style="justify-content:space-between;align-items:center"><b>Chiffrage sous-traitance</b><span class="mut">Total : <b id="ststot">${eur(L.reduce((a,x)=>a+(x.mt||0)*(x.coef||1),0))}</b></span></div>
+ ${L.map((x,i)=>`<div class="form2" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line2)">
+  <label>Sous-traitant<select data-sts="${i}|tech"><option value="">— Choisir —</option>${S.map(t=>`<option value="${t.id}" ${x.tech===t.id?'selected':''}>${esc(t.nom)}${t.metier?' – '+esc(t.metier):''}</option>`).join('')}</select></label>
+  <label>Prestation<input data-sts="${i}|presta" value="${esc(x.presta||'')}" placeholder="Ex. SSI, tirage de câbles, nacelle…"></label>
+  <label>Montant devis sous-traitant HT (€)<input data-sts="${i}|mt" inputmode="decimal" value="${x.mt||''}"></label>
+  <label>Coefficient<input data-sts="${i}|coef" inputmode="decimal" value="${x.coef&&x.coef!==1?x.coef:''}" placeholder="1,00"></label>
+  <button class="btn sm gh" data-stsdel="${i}" style="color:var(--r);justify-self:start">Retirer cette ligne</button></div>`).join('')}
+ ${S.length?'':'<div class="mut" style="margin-top:8px">Ajoutez vos sous-traitants dans Équipe → + Sous-traitant pour les choisir ici.</div>'}
+ <button class="btn sm" data-stsadd style="margin-top:10px">+ Ligne sous-traitant</button>
+ ${D.map(x=>doc('ST',esc(x.nom),`${esc(x.type)} · ${esc(x.cree)}`,`<a class="btn sm gh" href="${esc(safeSrc(x.src)||'#')}" target="_blank" rel="noopener">Ouvrir</a>`)).join('')}
+ <label class="drop dropsts" style="display:block;cursor:pointer;margin-top:10px">Glissez ici les <b>devis des sous-traitants</b> ou cliquez<input type="file" id="stsfile" multiple accept=".pdf,image/*" style="display:none"></label><div class="mut" id="stsmsg"></div></div>`}
 function verdHtml(f){if(!f)return '<div class="verd" style="background:var(--line2);color:var(--mut)">Saisissez le total devis HT pour obtenir le verdict.</div>';
  return `<div class="verd" style="background:var(--${f.ok?'g':'r'}-l);color:var(--${f.ok?'g':'r'})">${f.ok?'✓ Rentable':'✗ Sous le seuil'} · marge brute ${fr(f.mbp,2)} % (${eur(f.mb)}) · marge nette ${fr(f.mnp,2)} %</div>
- <table class="fdet" style="margin-top:8px;font-size:13px;border-collapse:collapse;width:100%">${[['Main-d’œuvre (estimatif × 1,20)',f.mo],['Fournitures en débours',f.fo],['Panier × 1,20',f.ps],['Sous-traitants, moyens, frais de chantier',f.au],['Sous-total revient (MO + FO)',f.st,1],['Encadrement',f.enc],['Études',f.etu],['Frais divers',f.fdiv],['Prix de revient chantier',f.prc,1],['Frais généraux',f.fgen],['Prix de revient final',f.prc+f.fgen,1]].filter(x=>x[2]||x[1]).map(([l,v,b])=>`<tr style="${b?'font-weight:700;border-top:1px solid var(--line)':''}"><td style="padding:2px 0">${l}</td><td style="text-align:right;padding:2px 0">${new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v)} €</td></tr>`).join('')}</table>
+ <table class="fdet" style="margin-top:8px;font-size:13px;border-collapse:collapse;width:100%">${[['Main-d’œuvre (estimatif × 1,20)',f.mo],['Fournitures en débours',f.fo],['Panier × 1,20',f.ps],['Sous-traitance',f.sst],['Moyens et frais de chantier',f.au-f.sst],['Sous-total revient (MO + FO)',f.st,1],['Encadrement',f.enc],['Études',f.etu],['Frais divers',f.fdiv],['Prix de revient chantier',f.prc,1],['Frais généraux',f.fgen],['Prix de revient final',f.prc+f.fgen,1]].filter(x=>x[2]||x[1]).map(([l,v,b])=>`<tr style="${b?'font-weight:700;border-top:1px solid var(--line)':''}"><td style="padding:2px 0">${l}</td><td style="text-align:right;padding:2px 0">${new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v)} €</td></tr>`).join('')}</table>
  ${f.ok?'':`<div class="mut" style="margin-top:8px">Pour 21,20 % : prix minimum <b>${eur(f.pvMin)}</b>, ou au plus <b>${fr(f.hMax)} h</b> de compagnon.</div>`}`}
 
 /* ---------- Zones et lycées ---------- */
@@ -469,7 +484,7 @@ function cdtPreview(){const save=location.hash;return `<div class="phone"><div c
 function phoneHead(){return `<div class="head"><h1>Applis téléphone</h1><div class="chips" style="margin:0">${[['tech','Technicien'],['cdt','Conducteur de travaux']].map(([k,l])=>`<button class="chip ${(ui.pmode||'tech')===k?'on':''}" data-pmode="${k}">${l}</button>`).join('')}</div></div>${ui.pmode==='cdt'?'<div class="card" style="margin-bottom:16px"><b>Votre appli :</b> ouvrez ce lien sur votre téléphone, choisissez « Conducteur de travaux », puis « Ajouter à l\u2019écran d\u2019accueil ». Accueil, demandes, points, équipe du jour : tout est relié à l\u2019ordinateur.</div>':''}`}
 function labelStack(){for(const t of document.querySelectorAll('table.stack')){const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(r=>{let i=0;for(const c of r.cells){if(!c.dataset.l)c.dataset.l=h[i]||'';i+=c.colSpan}})}}
 /* ================= documents du dossier (PDF, rapports bureau de contrôle) ================= */
-const DOCT=['Rapport bureau de contrôle','Plan','Devis','Bon de commande client','Bon de commande fournisseur','Photo','Autre'];
+const DOCT=['Rapport bureau de contrôle','Plan','Devis','Devis sous-traitant','Bon de commande client','Bon de commande fournisseur','Photo','Autre'];
 const docsOf=did=>all('docs').filter(x=>x.doss===did).sort((a,b)=>(a.cree||'').localeCompare(b.cree||''));
 const isPdf=x=>/pdf/i.test(x.mime||'')||/\.pdf$/i.test(x.nom||'');
 const isImg=x=>/^image\//.test(x.mime||'');
@@ -753,7 +768,9 @@ H('[data-a="newdos"]',()=>(newFiles=[],dlg(`<h2>Nouvelle demande</h2><label>Lyc�
  ()=>{const o=$('nd2').value.trim();if(!o){$('nd2').focus();return false}let ly=$('nd1').value;if(!ly)return false;
  if(ly==='__hz'){const sn=$('nd8').value.trim(),zn=$('nd10').value.trim()||'Hors zone';if(!sn){$('nd8').focus();return false}ly=siteHorsZone(sn,$('nd9').value.trim(),zn)}
  const id=newDossier({lyc:ly,objet:o,demandeur:$('nd3').value.trim(),recu:$('nd4').value||iso(TODAY),ech:$('nd5').value,hEst:num($('nd6').value)});const fs=newFiles;newFiles=[];setTimeout(()=>{if(fs.length)ui.dt='docs';go('dossier-'+id);if(fs.length)uploadDocs(id,fs,null)})}))),
-H('[data-a="newtech"]',()=>techDlg(null)),H('[data-a="newst"]',()=>techDlg(null,true)),H('[data-et]',el=>techDlg(el.dataset.et)),
+H('[data-a="newtech"]',()=>techDlg(null)),H('[data-a="newst"]',()=>techDlg(null,true)),
+H('[data-stsadd]',()=>{const d=mut('dossiers',route().slice(8));if(!d)return;d.fapv=d.fapv||{pv:0};d.fapv.sts=[...(d.fapv.sts||[]),{tech:'',presta:'',mt:0,coef:1}];put('dossiers',d);render()}),
+H('[data-stsdel]',el=>{const d=mut('dossiers',route().slice(8));if(!d||!d.fapv||!d.fapv.sts)return;d.fapv.sts.splice(+el.dataset.stsdel,1);put('dossiers',d);render()}),H('[data-et]',el=>techDlg(el.dataset.et)),
 H('[data-a="visite"]',()=>{const id=route().slice(8);dlg(`<h2>Rapport de visite</h2><label>Constats et travaux à prévoir<textarea id="rv"></textarea></label>`,()=>{const v=$('rv').value.trim();if(!v)return false;const d=mut('dossiers',id);d.visite=v;put('dossiers',d)})}),
 H('[data-a="deldos"]',()=>{const id=route().slice(8);dlg(`<h2>Supprimer ce dossier ?</h2><div>Ses tâches et ses interventions planifiées seront aussi supprimées.</div>`,()=>{all('taches').filter(t=>t.doss===id).forEach(t=>del('taches',t.id));all('affect').filter(a=>a.doss===id).forEach(a=>del('affect',a.id));del('dossiers',id);setTimeout(()=>go('dossiers'))})}),
 H('[data-backto]',el=>{const i=+el.dataset.backto,id=route().slice(8),d0=get('dossiers',id);dlg(`<h2>Revenir à l’étape « ${STEPS[i]} » ?</h2><div>Le dossier repasse de « ${STEPS[d0.etape]} » à « ${STEPS[i]} ». Les informations déjà saisies (devis, FAPV, planning, points) sont conservées.</div>`,()=>{const d=mut('dossiers',id);d.etape=i;if(i<2){all('taches').filter(t=>t.doss===id&&!t.done&&t.titre==='Devis à relancer').forEach(t=>del('taches',t.id));delete d.devisEnv}put('dossiers',d)},'Revenir')}),
@@ -801,9 +818,10 @@ function place(did,tid,date){const t=tech(tid),d=get('dossiers',did);if(!t||!d)r
  ui.msg=free<=0?`⚠ ${t.nom} est déjà plein le ${dfr(date)} : ${fr(h,1)} h ajoutées en dépassement.`:`${fr(h,1)} h posées pour ${t.nom}, ${dfr(date)}`;
  if(hEst(d)&&hPlan(did)>=hEst(d))ui.sel=null;render()}
 document.addEventListener('dragstart',e=>{const el=e.target.closest('[data-pick]');if(el)e.dataTransfer.setData('text/plain',el.dataset.pick)});
-document.addEventListener('dragover',e=>{if(e.target.closest('[data-cell],.dropdocs,.dropnew,.dropbcc,.dropbcf')){e.preventDefault();const z=e.target.closest('.dropdocs,.dropnew,.dropbcc,.dropbcf');if(z)z.classList.add('over')}});
-document.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('.dropdocs,.dropnew,.dropbcc,.dropbcf');if(z)z.classList.remove('over')});
-document.addEventListener('drop',e=>{const zb=e.target.closest('.dropbcc,.dropbcf');if(zb&&e.dataTransfer.files.length){e.preventDefault();zb.classList.remove('over');if(zb.classList.contains('dropbcc'))bcClient(e.dataTransfer.files[0]);else uploadDocs(route().slice(8),e.dataTransfer.files,$('bcmsg'),'Bon de commande fournisseur');return}
+document.addEventListener('dragover',e=>{if(e.target.closest('[data-cell],.dropdocs,.dropnew,.dropbcc,.dropbcf,.dropsts')){e.preventDefault();const z=e.target.closest('.dropdocs,.dropnew,.dropbcc,.dropbcf,.dropsts');if(z)z.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('.dropdocs,.dropnew,.dropbcc,.dropbcf,.dropsts');if(z)z.classList.remove('over')});
+document.addEventListener('drop',e=>{const zs=e.target.closest('.dropsts');if(zs&&e.dataTransfer.files.length){e.preventDefault();zs.classList.remove('over');uploadDocs(route().slice(8),e.dataTransfer.files,$('stsmsg'),'Devis sous-traitant');return}
+ const zb=e.target.closest('.dropbcc,.dropbcf');if(zb&&e.dataTransfer.files.length){e.preventDefault();zb.classList.remove('over');if(zb.classList.contains('dropbcc'))bcClient(e.dataTransfer.files[0]);else uploadDocs(route().slice(8),e.dataTransfer.files,$('bcmsg'),'Bon de commande fournisseur');return}
  const z=e.target.closest('.dropdocs');if(z&&e.dataTransfer.files.length){e.preventDefault();z.classList.remove('over');uploadDocs(ui.curDos,e.dataTransfer.files,$('updmsg'));return}
  const zn=e.target.closest('.dropnew');if(zn&&e.dataTransfer.files.length){e.preventDefault();zn.classList.remove('over');newFiles=[...newFiles,...e.dataTransfer.files];$('ndf').textContent=newFiles.map(f=>f.name).join(', ');return}
  const c=e.target.closest('[data-cell]');if(!c)return;e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(id)place(id,...c.dataset.cell.split('|'))});
@@ -812,7 +830,11 @@ document.addEventListener('input',e=>{const el=e.target;
  else if(el.dataset.f){const d=mut('dossiers',route().slice(8));const g=k=>num(document.querySelector(`[data-f="${k}"]`).value);
   const tx={};FTAUX.forEach(([k])=>{const v=document.querySelector(`[data-f="${k}"]`).value.trim();if(v!=='')tx[k]=num(v)});
   FAUTRES.forEach(([k])=>{const v=g(k);if(v)tx[k]=v});
-  d.fapv=g('pv')?{pv:g('pv'),fo:g('fo'),hc:g('hc'),hch:g('hch'),pan:g('pan'),...tx}:null;$('verd').innerHTML=verdHtml(fapv(d.fapv));put('dossiers',d,800)}
+  const sts=d.fapv&&d.fapv.sts&&d.fapv.sts.length?{sts:d.fapv.sts}:{};
+  d.fapv=g('pv')||sts.sts?{pv:g('pv'),fo:g('fo'),hc:g('hc'),hch:g('hch'),pan:g('pan'),...tx,...sts}:null;$('verd').innerHTML=verdHtml(fapv(d.fapv));put('dossiers',d,800)}
+ else if(el.dataset.sts){const[i,k]=el.dataset.sts.split('|'),d=mut('dossiers',route().slice(8));if(!d||!d.fapv||!d.fapv.sts||!d.fapv.sts[i])return;
+  d.fapv.sts[i][k]=k==='mt'||k==='coef'?(el.value.trim()===''&&k==='coef'?1:num(el.value)):el.value;
+  const f=fapv(d.fapv);$('verd').innerHTML=verdHtml(f);const T=$('ststot');if(T)T.textContent=eur((d.fapv.sts||[]).reduce((a,x)=>a+(x.mt||0)*(x.coef||1),0));put('dossiers',d,800)}
  else if(el.dataset.g){const d=mut('dossiers',route().slice(8));d[el.dataset.g]=el.dataset.g==='hEst'?num(el.value):el.value;put('dossiers',d,800)}
  else if(el.dataset.pf2&&el.tagName!=='SELECT'&&el.type!=='date'){const k=el.dataset.pf2;editPt(x=>{x[k]=el.value})}
  else if(el.dataset.ctxt){const v=el.value;editC(el.dataset.ctxt,c=>{c.txt=v},800);later=true}
@@ -837,6 +859,7 @@ document.addEventListener('change',e=>{const el=e.target;
  else if(el.id==='techsel'){const d=mut('dossiers',route().slice(8));d.tech=el.value;put('dossiers',d);render()}
  else if(el.id==='techpick'){ui.phoneTech=el.value;ui.tv='jour';ui.cur=null;render()}
  else if(el.dataset.ac){const d=mut('dossiers',ui.cur);if(!(d.autoc||[]).length)d.autoc=AUTOC.map(()=>false);d.autoc[+el.dataset.ac]=el.checked;put('dossiers',d)}
+ else if(el.id==='stsfile'&&el.files.length){uploadDocs(route().slice(8),el.files,$('stsmsg'),'Devis sous-traitant');el.value=''}
  else if(el.id==='bcffile'&&el.files.length){uploadDocs(route().slice(8),el.files,$('bcmsg'),'Bon de commande fournisseur');el.value=''}
  else if(el.id==='bcfile'&&el.files[0]){bcClient(el.files[0]);el.value=''}});
 function bcClient(f){{const id=route().slice(8),d0=get('dossiers',id);uploadDocs(id,[f],$('bcmsg'),'Bon de commande client');
