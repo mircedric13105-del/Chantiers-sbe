@@ -206,6 +206,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  <button class="btn gh" data-a="deldos" style="color:var(--r);border-color:var(--r-l)">Supprimer ce dossier</button>
  </div></div>`}`}
 /* chiffrage sous-traitance (lignes ST de la FAPV) */
+const docRow=(ty,t,s,st)=>`<div class="doc"><i>${ty}</i><div><b>${t}</b><div class="mut">${s}</div></div>${st}</div>`;
 function stsHtml(d){const L=((d.fapv&&d.fapv.sts)||[]).map(x=>x||{}),S=all('techs').filter(t=>t.st).sort((a,b)=>a.nom.localeCompare(b.nom)),D=docsOf(d.id).filter(x=>x.type==='Devis sous-traitant');
  return `<div class="stsbox" style="margin-top:14px;border:2px solid var(--line);border-radius:10px;padding:12px">
  <div class="row" style="justify-content:space-between;align-items:center"><b>Chiffrage sous-traitance</b><span class="mut">Total : <b id="ststot">${eur(L.reduce((a,x)=>a+(x.mt||0)*(x.coef||1),0))}</b></span></div>
@@ -217,7 +218,7 @@ function stsHtml(d){const L=((d.fapv&&d.fapv.sts)||[]).map(x=>x||{}),S=all('tech
   <button class="btn sm gh" data-stsdel="${i}" style="color:var(--r);justify-self:start">Retirer cette ligne</button></div>`).join('')}
  ${S.length?'':'<div class="mut" style="margin-top:8px">Ajoutez vos sous-traitants dans Équipe → + Sous-traitant pour les choisir ici.</div>'}
  <button class="btn sm" data-stsadd style="margin-top:10px">+ Ligne sous-traitant</button>
- ${D.map(x=>doc('ST',esc(x.nom),`${esc(x.type)} · ${esc(x.cree)}`,`<a class="btn sm gh" href="${esc(safeSrc(x.src)||'#')}" target="_blank" rel="noopener">Ouvrir</a>`)).join('')}
+ ${D.map(x=>docRow('ST',esc(x.nom),`${esc(x.type)} · ${esc(x.cree)}`,`<a class="btn sm gh" href="${esc(safeSrc(x.src)||'#')}" target="_blank" rel="noopener">Ouvrir</a>`)).join('')}
  <label class="drop dropsts" style="display:block;cursor:pointer;margin-top:10px">Glissez ici les <b>devis des sous-traitants</b> ou cliquez<input type="file" id="stsfile" multiple accept=".pdf,image/*" style="display:none"></label><div class="mut" id="stsmsg"></div></div>`}
 function verdHtml(f){if(!f)return '<div class="verd" style="background:var(--line2);color:var(--mut)">Saisissez le total devis HT pour obtenir le verdict.</div>';
  return `<div class="verd" style="background:var(--${f.ok?'g':'r'}-l);color:var(--${f.ok?'g':'r'})">${f.ok?'✓ Rentable':'✗ Sous le seuil'} · marge brute ${fr(f.mbp,2)} % (${eur(f.mb)}) · marge nette ${fr(f.mnp,2)} %</div>
