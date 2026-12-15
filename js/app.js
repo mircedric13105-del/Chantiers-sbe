@@ -178,7 +178,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
   <div class="form2"><label>Total devis HT (€)<input data-f="pv" inputmode="decimal" value="${F('pv')}"></label><label>Fournitures Batiprix en débours (€)<input data-f="fo" inputmode="decimal" placeholder="0 = aucun débours" value="${F('fo')}"></label>
   <label>Heures compagnon<input data-f="hc" inputmode="decimal" value="${F('hc')}"></label><label>Heures chef de chantier<input data-f="hch" inputmode="decimal" value="${F('hch')}"></label>
   <label>Panier REXEL / SONEPAR (€)<input data-f="pan" inputmode="decimal" value="${F('pan')}"></label><label>N° de devis<input data-g="devis" value="${esc(d.devis)}"></label></div>
-  <details class="ftaux" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Taux du chiffrage (% du prix de vente) : ${FTAUX.map(([k,,v])=>fr(ftx(d.fapv,k),1)+' %').join(' · ')}</summary>
+  <details class="ftaux" style="margin-top:12px" open><summary style="cursor:pointer;font-weight:600">Taux du chiffrage (% du prix de vente) : ${FTAUX.map(([k,,v])=>fr(ftx(d.fapv,k),1)+' %').join(' · ')}</summary>
   <div class="form2" style="margin-top:8px">${FTAUX.map(([k,l,v])=>`<label>${l} (%)<input data-f="${k}" inputmode="decimal" placeholder="${fr(v,1)}" value="${F(k)}"></label>`).join('')}</div>
   <div class="mut">Laissez vide pour garder le taux de la fiche vierge (indiqué en gris dans la case).</div></details>
   ${stsHtml(d)}
