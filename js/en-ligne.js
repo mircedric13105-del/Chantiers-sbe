@@ -3,7 +3,7 @@
    window.claude.use('db') et window.claude.use('assets'). */
 (function(){
  const C=window.SBE_CONFIG||{};
- const startApp=()=>{const s=document.createElement('script');s.src='js/app.js';document.body.appendChild(s)};
+ const startApp=()=>{const s=document.createElement('script');s.src='js/app.js?v='+(window.SBE_V||'');document.body.appendChild(s)};
  if(!C.url||!C.key||!window.supabase){startApp();return}
  window.SBE_ONLINE=true;
  const sb=window.supabase.createClient(C.url,C.key,{auth:{persistSession:true,autoRefreshToken:true}});
