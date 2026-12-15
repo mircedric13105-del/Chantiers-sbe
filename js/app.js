@@ -69,6 +69,7 @@ const dzone=d=>lyc(d.lyc).zone;
 const mine=z=>{const m=cfg().mesZones||[];return !m.length||m.includes(z)};
 /* taux FAPV (en % du prix de vente), modifiables par dossier comme dans l'onglet FAPV d'Excel */
 const FTAUX=[['tcc','Encadrant (CDT)',14],['tra','Responsable d’affaires',6],['tet','Bureau d’études',1],['tfd','Frais divers (étude 1,5 + directeur 2 + agence 2)',5.5],['tfg','Frais généraux (holding, DR, DOP, DEX, RA)',21.2]];
+const FTHINT={tcc:'Fiche : minimum 14 %',tra:'Fiche : minimum 6 %',tet:'Fiche : 1 %, ou 6 % si étude nécessaire'};
 /* autres postes de la fiche, comptés à 1,00 (sans rendement) */
 const FAUTRES=[['moy','Moyens de chantier : échafaudage, baraques (€)'],['fch','Frais de chantier : installation, nacelle, assurance, bureau de contrôle, transport… (€)'],['hdv','Heures frais de devis / études (66 €/h)']];
 const ftx=(f,k)=>f&&f[k]!=null&&f[k]!==''?f[k]:FTAUX.find(x=>x[0]===k)[2];
@@ -179,7 +180,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
   <label>Heures compagnon<input data-f="hc" inputmode="decimal" value="${F('hc')}"></label><label>Heures chef de chantier<input data-f="hch" inputmode="decimal" value="${F('hch')}"></label>
   <label>Panier REXEL / SONEPAR (€)<input data-f="pan" inputmode="decimal" value="${F('pan')}"></label><label>N° de devis<input data-g="devis" value="${esc(d.devis)}"></label></div>
   <details class="ftaux" style="margin-top:12px" open><summary style="cursor:pointer;font-weight:600">Taux du chiffrage (% du prix de vente) : ${FTAUX.map(([k,,v])=>fr(ftx(d.fapv,k),1)+' %').join(' · ')}</summary>
-  <div class="form2" style="margin-top:8px">${FTAUX.map(([k,l,v])=>`<label>${l} (%)<input data-f="${k}" inputmode="decimal" placeholder="${fr(v,1)}" value="${F(k)}"></label>`).join('')}</div>
+  <div class="form2" style="margin-top:8px">${FTAUX.map(([k,l,v])=>`<label>${l} (%)<span class="tstep" style="display:flex;gap:6px;align-items:center"><button type="button" class="btn sm gh" data-tstep="${k}|-0.5" aria-label="Baisser de 0,5 %" style="flex:none;min-width:40px">−</button><input data-f="${k}" inputmode="decimal" placeholder="${fr(v,1)}" value="${F(k)}" style="text-align:center"><button type="button" class="btn sm gh" data-tstep="${k}|0.5" aria-label="Monter de 0,5 %" style="flex:none;min-width:40px">+</button></span>${FTHINT[k]?`<span class="mut" style="font-weight:400;font-size:12px">${FTHINT[k]}</span>`:''}</label>`).join('')}</div>
   <div class="mut">Laissez vide pour garder le taux de la fiche vierge (indiqué en gris dans la case).</div></details>
   ${stsHtml(d)}
   <details class="ftaux" style="margin-top:8px" ${FAUTRES.some(([k])=>F(k)!=='')?'open':''}><summary style="cursor:pointer;font-weight:600">Autres postes : moyens et frais de chantier</summary>
@@ -769,6 +770,8 @@ H('[data-a="newdos"]',()=>(newFiles=[],dlg(`<h2>Nouvelle demande</h2><label>Lyc�
  if(ly==='__hz'){const sn=$('nd8').value.trim(),zn=$('nd10').value.trim()||'Hors zone';if(!sn){$('nd8').focus();return false}ly=siteHorsZone(sn,$('nd9').value.trim(),zn)}
  const id=newDossier({lyc:ly,objet:o,demandeur:$('nd3').value.trim(),recu:$('nd4').value||iso(TODAY),ech:$('nd5').value,hEst:num($('nd6').value)});const fs=newFiles;newFiles=[];setTimeout(()=>{if(fs.length)ui.dt='docs';go('dossier-'+id);if(fs.length)uploadDocs(id,fs,null)})}))),
 H('[data-a="newtech"]',()=>techDlg(null)),H('[data-a="newst"]',()=>techDlg(null,true)),
+H('[data-tstep]',el=>{const[k,dl]=el.dataset.tstep.split('|'),i=document.querySelector(`[data-f="${k}"]`);if(!i)return;const cur=i.value.trim()===''?FTAUX.find(x=>x[0]===k)[2]:num(i.value);
+ i.value=String(Math.max(0,Math.round((cur+ +dl)*10)/10)).replace('.',',');i.dispatchEvent(new Event('input',{bubbles:true}))}),
 H('[data-stsadd]',()=>{const d=mut('dossiers',route().slice(8));if(!d)return;d.fapv=d.fapv||{pv:0};d.fapv.sts=[...(d.fapv.sts||[]),{tech:'',presta:'',mt:0,coef:1}];put('dossiers',d);render()}),
 H('[data-stsdel]',el=>{const d=mut('dossiers',route().slice(8));if(!d||!d.fapv||!d.fapv.sts)return;d.fapv.sts.splice(+el.dataset.stsdel,1);put('dossiers',d);render()}),H('[data-et]',el=>techDlg(el.dataset.et)),
 H('[data-a="visite"]',()=>{const id=route().slice(8);dlg(`<h2>Rapport de visite</h2><label>Constats et travaux à prévoir<textarea id="rv"></textarea></label>`,()=>{const v=$('rv').value.trim();if(!v)return false;const d=mut('dossiers',id);d.visite=v;put('dossiers',d)})}),
