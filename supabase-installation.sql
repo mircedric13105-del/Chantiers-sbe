@@ -10,6 +10,7 @@ create table if not exists public.docs (
 );
 
 -- 2. Seules les personnes connectées peuvent lire et écrire
+grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.docs to authenticated;
 alter table public.docs enable row level security;
 drop policy if exists "connectes" on public.docs;
