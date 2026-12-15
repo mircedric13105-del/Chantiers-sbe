@@ -66,10 +66,13 @@ const techs=()=>all('techs').filter(t=>t.actif!==false).sort((a,b)=>a.nom.locale
 const tech=id=>get('techs',id);
 const dzone=d=>lyc(d.lyc).zone;
 const mine=z=>{const m=cfg().mesZones||[];return !m.length||m.includes(z)};
+/* taux FAPV (en % du prix de vente), modifiables par dossier comme dans l'onglet FAPV d'Excel */
+const FTAUX=[['tcc','Encadrant (CDT)',11],['tra','Responsable d’affaires',3],['tet','Bureau d’études',3.5],['tfd','Frais divers',5.5],['tfg','Frais généraux',21.2]];
+const ftx=(f,k)=>f&&f[k]!=null&&f[k]!==''?f[k]:FTAUX.find(x=>x[0]===k)[2];
 function fapv(f){if(!f||!f.pv)return null;
- const ps=(f.pan||0)*1.2,st=((f.hc||0)*50+(f.hch||0)*56)*1.2+(f.fo||0)+ps,pct=0.265;
- const prc=st+f.pv*pct,mb=f.pv-prc,mbp=mb/f.pv*100,k=1-pct-0.212;
- return {st,mb,mbp,mnp:(f.pv-prc-f.pv*0.212)/f.pv*100,ok:mbp>=21.2-1e-9,pvMin:st/k,hMax:Math.max(0,(f.pv*k-(f.fo||0)-ps-(f.hch||0)*56*1.2)/60)}}
+ const ps=(f.pan||0)*1.2,st=((f.hc||0)*50+(f.hch||0)*56)*1.2+(f.fo||0)+ps,pct=(ftx(f,'tcc')+ftx(f,'tra')+ftx(f,'tet')+ftx(f,'tfd'))/100,fg=ftx(f,'tfg')/100;
+ const prc=st+f.pv*pct,mb=f.pv-prc,mbp=mb/f.pv*100,k=1-pct-fg;
+ return {st,prc,mb,mbp,mn:f.pv-prc-f.pv*fg,mnp:(f.pv-prc-f.pv*fg)/f.pv*100,ok:mbp>=21.2-1e-9,pvMin:st/k,hMax:Math.max(0,(f.pv*k-(f.fo||0)-ps-(f.hch||0)*56*1.2)/60)}}
 const hEst=d=>d.hEst||(d.fapv?(d.fapv.hc||0)+(d.fapv.hch||0):0);
 const hPlan=id=>all('affect').filter(a=>a.doss===id).reduce((s,a)=>s+(a.h||0),0);
 const tVis=t=>{if(t.des&&pd(t.des)>TODAY)return false;if(!t.done&&t.titre==='Devis à relancer'){const d=get('dossiers',t.doss);if(d&&d.etape<2)return false}return true};
@@ -172,9 +175,12 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
   <div class="form2"><label>Total devis HT (€)<input data-f="pv" inputmode="decimal" value="${F('pv')}"></label><label>Fournitures Batiprix (€)<input data-f="fo" inputmode="decimal" value="${F('fo')}"></label>
   <label>Heures compagnon<input data-f="hc" inputmode="decimal" value="${F('hc')}"></label><label>Heures chef de chantier<input data-f="hch" inputmode="decimal" value="${F('hch')}"></label>
   <label>Panier REXEL / SONEPAR (€)<input data-f="pan" inputmode="decimal" value="${F('pan')}"></label><label>N° de devis<input data-g="devis" value="${esc(d.devis)}"></label></div>
+  <details class="ftaux" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Taux du chiffrage (% du prix de vente) : ${FTAUX.map(([k,,v])=>fr(ftx(d.fapv,k),1)+' %').join(' · ')}</summary>
+  <div class="form2" style="margin-top:8px">${FTAUX.map(([k,l,v])=>`<label>${l} (%)<input data-f="${k}" inputmode="decimal" placeholder="${fr(v,1)}" value="${F(k)}"></label>`).join('')}</div>
+  <div class="mut">Laissez vide pour garder le taux par défaut (entre parenthèses dans la case).</div></details>
   <div id="verd" style="margin-top:14px">${verdHtml(f)}</div>
   ${d.etape<=2?`<label class="devenv ${d.devisEnv?'on':''}"><input type="checkbox" data-devenv ${d.devisEnv?'checked':''}><span><b>Devis envoyé au client</b>${d.devisEnv?`<br><span class="mut">Envoyé le ${dfr(d.devisEnv)} · relance dans vos tâches le ${dfr(relanceDate(d.devisEnv))}</span>`:'<br><span class="mut">Cochez quand le devis est parti : une relance apparaîtra dans vos tâches 1 mois après.</span>'}</span></label>`:d.devisEnv?`<div class="mut" style="margin-top:10px">Devis envoyé le ${dfr(d.devisEnv)}.</div>`:''}
-  <div class="note">Rendement 1,20 · encadrement 14 % + 6 % · études 1 % · frais divers 5,5 % · frais généraux 21,2 %. Détail complet dans la Calculette FAPV.</div></div>`}
+  <div class="note">Main-d’œuvre : compagnon 50 €/h, chef de chantier 56 €/h, rendement 1,20. Panier × 1,20. Fournitures Batiprix sans débours. Marge brute = prix de vente − prix de revient chantier (avant frais généraux).</div></div>`}
  <div class="card"><h2>Bons de commande fournisseur</h2>
   ${docsOf(d.id).filter(x=>x.type==='Bon de commande fournisseur').map(x=>doc('BCF',esc(x.nom),`${esc(x.type)} · ${esc(x.cree)}`,`<a class="btn sm gh" href="${esc(safeSrc(x.src)||'#')}" target="_blank" rel="noopener">Ouvrir</a>`)).join('')}
   <div style="margin-top:10px"><label class="drop dropbcf" style="display:block;cursor:pointer">Glissez ici vos <b>bons de commande fournisseur</b> (REXEL, SONEPAR…) ou cliquez<input type="file" id="bcffile" multiple accept=".pdf,image/*" style="display:none"></label></div><div class="mut" id="bcmsg"></div></div>
@@ -194,6 +200,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  </div></div>`}`}
 function verdHtml(f){if(!f)return '<div class="verd" style="background:var(--line2);color:var(--mut)">Saisissez le total devis HT pour obtenir le verdict.</div>';
  return `<div class="verd" style="background:var(--${f.ok?'g':'r'}-l);color:var(--${f.ok?'g':'r'})">${f.ok?'✓ Rentable':'✗ Sous le seuil'} · marge brute ${fr(f.mbp,2)} % (${eur(f.mb)}) · marge nette ${fr(f.mnp,2)} %</div>
+ <div class="mut" style="margin-top:6px">Prix de revient chantier ${eur(f.prc)} · marge nette ${new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(f.mn)} €</div>
  ${f.ok?'':`<div class="mut" style="margin-top:8px">Pour 21,20 % : prix minimum <b>${eur(f.pvMin)}</b>, ou au plus <b>${fr(f.hMax)} h</b> de compagnon.</div>`}`}
 
 /* ---------- Zones et lycées ---------- */
@@ -790,7 +797,8 @@ document.addEventListener('drop',e=>{const zb=e.target.closest('.dropbcc,.dropbc
 document.addEventListener('input',e=>{const el=e.target;
  if(el.id==='lsearch'){ui.ls=el.value;const p=el.selectionStart;render();const n=$('lsearch');n.focus();n.setSelectionRange(p,p)}
  else if(el.dataset.f){const d=mut('dossiers',route().slice(8));const g=k=>num(document.querySelector(`[data-f="${k}"]`).value);
-  d.fapv=g('pv')?{pv:g('pv'),fo:g('fo'),hc:g('hc'),hch:g('hch'),pan:g('pan')}:null;$('verd').innerHTML=verdHtml(fapv(d.fapv));put('dossiers',d,800)}
+  const tx={};FTAUX.forEach(([k])=>{const v=document.querySelector(`[data-f="${k}"]`).value.trim();if(v!=='')tx[k]=num(v)});
+  d.fapv=g('pv')?{pv:g('pv'),fo:g('fo'),hc:g('hc'),hch:g('hch'),pan:g('pan'),...tx}:null;$('verd').innerHTML=verdHtml(fapv(d.fapv));put('dossiers',d,800)}
  else if(el.dataset.g){const d=mut('dossiers',route().slice(8));d[el.dataset.g]=el.dataset.g==='hEst'?num(el.value):el.value;put('dossiers',d,800)}
  else if(el.dataset.pf2&&el.tagName!=='SELECT'&&el.type!=='date'){const k=el.dataset.pf2;editPt(x=>{x[k]=el.value})}
  else if(el.dataset.ctxt){const v=el.value;editC(el.dataset.ctxt,c=>{c.txt=v},800);later=true}
