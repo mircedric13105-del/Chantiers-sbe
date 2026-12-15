@@ -166,7 +166,6 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  let block='',warn='';
  if(d.etape===2&&f&&!f.ok)warn=`Devis sous le seuil : marge brute ${fr(f.mbp,2)} % (seuil 21,20 %). Vous pouvez quand même le passer en « Devis accepté ».`;
  else if(d.etape===2&&!f)warn='Le chiffrage FAPV n’est pas rempli. Vous pouvez quand même continuer.';
- if(d.etape===2&&!d.tech)warn+=(warn?' ':'')+'Pensez à choisir le technicien en charge.';
  else if(d.etape===6&&!d.pv)block='Le PV doit être signé par le client (appli téléphone du technicien).';
  const doc=(ty,t,s,st)=>`<div class="doc"><i>${ty}</i><div><b>${t}</b><div class="mut">${s}</div></div>${st}</div>`;
  const F=k=>d.fapv&&d.fapv[k]!=null?d.fapv[k]:'';
@@ -201,8 +200,8 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  <div class="grid">
  <div class="card"><h2>Charge</h2><label>Heures estimées<input data-g="hEst" inputmode="decimal" value="${d.hEst||''}" placeholder="${d.fapv?fr((d.fapv.hc||0)+(d.fapv.hch||0))+' (FAPV)':''}"></label><label style="margin-top:10px">Échéance souhaitée<input type="date" data-g="ech" value="${esc(d.ech)}"></label>
   <div class="mut" style="margin-top:10px">Planifié : <b>${fr(hPlan(d.id),1)} h</b> sur ${fr(hEst(d))} h</div><div class="meter"><span style="width:${hEst(d)?Math.min(100,hPlan(d.id)/hEst(d)*100):0}%"></span></div></div>
- <div class="card"><h2>Technicien en charge</h2><select id="techsel" aria-label="Technicien en charge"><option value="">— Choisir —</option>${techs().map(t=>`<option value="${t.id}" ${d.tech===t.id?'selected':''}>${esc(tnom(t))}</option>`).join('')}</select>
-  <div class="note">Il voit le dossier (sans les prix) et ses interventions dans son appli téléphone.</div></div>
+ ${d.etape<3&&!d.tech?'':`<div class="card"><h2>Technicien en charge</h2>${d.tech||d.etape>=3?`<select id="techsel" aria-label="Technicien en charge"><option value="">— Pas encore programmé —</option>${techs().map(t=>`<option value="${t.id}" ${d.tech===t.id?'selected':''}>${esc(tnom(t))}</option>`).join('')}</select>`:''}
+  <div class="note">${d.tech?'Attribué au planning. Il voit le dossier (sans les prix) et ses interventions dans son appli téléphone.':'S’attribue dans <a href="#planning">Planning et charge</a> : glissez ce chantier « À programmer » sur un technicien.'}</div></div>`}
  <div class="card"><h2>Site</h2><b>${esc(l.nom)}</b><div class="mut">${esc(l.ville)} · ${esc(zone(l.zone).nom)}</div>${l.contact?`<div style="margin-top:6px">${esc(l.contact)}</div>`:''}<div class="note">Contacts et consignes repris de la fiche lycée.</div></div>
  ${pan.length?`<div class="card"><h2>Panier de commande</h2>${pan.map(p=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(p.art)} × ${esc(p.qte)}</span>${stPill(p.st)}</div>`).join('')}<a class="btn sm gh" style="margin-top:10px" href="#commandes">Voir les commandes</a></div>`:''}
  <button class="btn gh" data-a="deldos" style="color:var(--r);border-color:var(--r-l)">Supprimer ce dossier</button>
