@@ -47,7 +47,7 @@ async function initStore(){
  COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{clearTimeout(to);const m=new Map();
   snap.docs.forEach(d=>m.set(d.id??(d.ref&&d.ref.id),d.data()));
   for(const[k,v]of pend)if(k.startsWith(c+'/'))m.set(k.slice(c.length+1),v);
-  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';if(!D.lycees.size&&!D.zones.size)for(const[c2,o]of Object.entries(DEPART))for(const[k,v]of Object.entries(o))put(c2,{id:k,...v});render()}}else schedule()},
+  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';if(!D.lycees.size&&!D.zones.size)for(const[c2,o]of Object.entries(DEPART))for(const[k,v]of Object.entries(o))put(c2,{id:k,...v});setTimeout(()=>all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)}),1500);render()}}else schedule()},
  err=>{clearTimeout(to);syncErr=String(err&&err.message||err);if(mode==='wait'){mode='db';render()}else paintNav()}));
 }
 let rq=0,later=false;
@@ -90,6 +90,10 @@ function urg(t){if(t.done)return 'n';const s=cfg().seuils||{o:3,r:5},a=Math.roun
  if(t.ech&&pd(t.ech)<TODAY)return 'r';return a>=s.r?'r':a>=s.o?'o':'g'}
 const UL={r:'Urgent',o:'À surveiller',g:'Dans les temps',n:'Fait'};
 const ageTxt=t=>{const a=Math.round((TODAY-pd(t.cree))/864e5);return a<=0?'aujourd’hui':a===1?'hier':`il y a ${a} j`};
+function cmdTask(did,fait){const T=all('taches').filter(t=>t.doss===did&&/^commande à passer/i.test(t.titre));
+ if(fait)T.filter(t=>!t.done).forEach(t=>{const x=mut('taches',t.id);x.done=true;x.fait=iso(TODAY);put('taches',x)});
+ else if(!T.some(t=>!t.done)){const k=T.find(t=>t.done);if(k){const x=mut('taches',k.id);x.done=false;put('taches',x)}else addTask('Commande à passer',did,'Commande')}}
+const cmdMaj=d=>{const P=d.panier||[];if(!P.length)return;cmdTask(d.id,!P.some(p=>p.st==='afaire'))};
 const addTask=(titre,doss,type,ech)=>put('taches',{id:nid('k'),titre,doss:doss||'',type:type||'Divers',cree:iso(TODAY),ech:ech||'',done:false});
 const stPill=s=>`<span class="pill ${s==='livre'?'p-g':s==='commande'?'p-b':'p-o'}">${{afaire:'À commander',commande:'Commandé',livre:'Livré'}[s]||''}</span>`;
 function dayLoad(t,date){const cg=all('conges').find(c=>c.tech===t.id&&c.date===date&&c.statut==='ok');const cap=capDay(date,t);
@@ -506,7 +510,8 @@ async function uploadDocs(did,files,msgEl,ty){const L=[...files];let n=0,err='';
  for(const f of L){if(msgEl)msgEl.textContent=`Envoi ${++n}/${L.length} : ${f.name}…`;
   try{const s=await storeFile(f);put('docs',{id:nid('doc'),doss:did,nom:f.name,type:ty||guessType(f),src:s.src,tmp:!!s.tmp,mime:f.type||(/\.pdf$/i.test(f.name)?'application/pdf':''),size:f.size,cree:nowTxt(),par:quiSuis()})}
   catch(e){err=(e&&e.message)||String(e)}}
- if(msgEl)msgEl.textContent=err?'Échec : '+err:`${L.length} document(s) ajouté(s).`;render()}
+ if(ty==='Bon de commande fournisseur'&&!err&&L.length){const d=mut('dossiers',did);if(d){(d.panier||[]).forEach(p=>{if(p.st==='afaire')p.st='commande'});put('dossiers',d);cmdTask(did,true)}}
+ if(msgEl)msgEl.textContent=err?'Échec : '+err:`${L.length} document(s) ajouté(s).${ty==='Bon de commande fournisseur'&&!err?' Commande notée comme passée : la tâche « Commande à passer » est cochée.':''}`;render()}
 
 /* ---- rendu PDF (pdf.js livré avec l'appli) ---- */
 const pdfCache=new Map(),pageCache=new Map();
@@ -852,8 +857,8 @@ H('[data-a="next"]',()=>{const d=mut('dossiers',route().slice(8));d.etape++;cons
  if(d.etape===7){ui.msg='PV signé : dossier clos.';all('taches').filter(t=>t.doss===d.id&&!t.done).forEach(t=>put('taches',{...structuredClone(t),done:true}))}
  put('dossiers',d);render()}),
 H('[data-a="printdos"]',()=>go('imprimer-'+route().slice(8))),
-H('[data-cyc]',el=>{const[id,i]=el.dataset.cyc.split(':');const d=mut('dossiers',id);const p=d.panier[+i];p.st={afaire:'commande',commande:'livre',livre:'afaire'}[p.st];put('dossiers',d);render()}),
-H('[data-allcmd]',el=>{const d=mut('dossiers',el.dataset.allcmd);d.panier.forEach(p=>{if(p.st==='afaire')p.st='commande'});put('dossiers',d);render()}),
+H('[data-cyc]',el=>{const[id,i]=el.dataset.cyc.split(':');const d=mut('dossiers',id);const p=d.panier[+i];p.st={afaire:'commande',commande:'livre',livre:'afaire'}[p.st];put('dossiers',d);cmdMaj(d);render()}),
+H('[data-allcmd]',el=>{const d=mut('dossiers',el.dataset.allcmd);d.panier.forEach(p=>{if(p.st==='afaire')p.st='commande'});put('dossiers',d);cmdTask(d.id,true);render()}),
 H('[data-cg]',el=>{const c=mut('conges',el.dataset.cg);c.statut='ok';put('conges',c);all('affect').filter(a=>a.tech===c.tech&&a.date===c.date).forEach(a=>del('affect',a.id));ui.msg='Congé validé : la journée est bloquée.';render()}),
 H('[data-cgx]',el=>{del('conges',el.dataset.cgx);ui.msg='Congé refusé.';render()}),
 H('[data-edaff]',el=>{const a=get('affect',el.dataset.edaff);if(!a)return;const x=get('dossiers',a.doss),t=tech(a.tech);
