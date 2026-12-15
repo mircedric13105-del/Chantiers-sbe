@@ -169,9 +169,29 @@ const IMP_DEVIS=[
 ['2026F-1103','2026-09-11','Lucas JOUANDO','Région Ouest A','langevin','Brasseur d’air demi-pension indice B',26403.97],
 ['2026F-1399','2026-11-17','MANDRAGOLA','Région Ouest A','lurcat','Brasseur d’air',83978.64],
 ['2026F-1402','2026-12-08','B. HUBERT','Région Ouest A','langevin','Interphone',3297.92]];
-const IMP_FALL={emperi:'l09','rol tanguy':'l17',lurcat:'l05',bleriot:'l14','alpilles|saint-remy':'l10',langevin:'l04'};
+const IMP_AFAIRE=[
+['2026F-0700','Julien CALVO','','alpilles|miramas','Levée des réserves'],
+['2026F-0714','Julien CALVO','','moulin','Levée de réserves'],
+['2026F-0752','Baptiste HUBERT','','latecoere','Éclairage général (partie réno 2019)'],
+['2026F-0761','Baptiste HUBERT','','bleriot','Bouton d’urgence'],
+['2026F-1175','Lucas JOUANDO','Région Ouest A','alpilles|saint-remy','Levée réserves obs. n° 3'],
+['2026F-1208','G. MANDRAGOLA','Région Ouest A','rimbaud','Brasseurs d’air'],
+['2026F-1209','G. MANDRAGOLA','Région Ouest A','cocteau','Brasseurs d’air'],
+['2026F-1309','Julien CALVO','Région Ouest A','ferrages','Levée réserves 2026'],
+['2026F-1310','Julien CALVO','Région Ouest A','alpilles|miramas','Ajout serrure électronique'],
+['2026F-1364','L. JOUANDO','Région Ouest A','langevin','Remplacement 2 parafoudres'],
+['2026F-1474','','Région Ouest A','latecoere','Réserves 2026']];
+const IMP_FALL={'alpilles|miramas':'l16',moulin:'l07',latecoere:'l15',rimbaud:'l02',cocteau:'l06',ferrages:'l13',
+emperi:'l09','rol tanguy':'l17',lurcat:'l05',bleriot:'l14','alpilles|saint-remy':'l10',langevin:'l04'};
 const normTxt=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[-'’]/g,' ').replace(/\s+/g,' ').trim();
-function importDevis(){const c=cfg();if((c.imports||[]).includes('chrono2026a'))return;
+function impLyc(key){const [nk,vk]=key.split('|');return all('lycees').find(x=>normTxt(x.nom).includes(nk)&&(!vk||normTxt(x.ville).includes(vk)))||get('lycees',IMP_FALL[key])}
+function importAFaire(){const c=cfg();if((c.imports||[]).includes('chrono2026b'))return;let n=0;const td=iso(TODAY);
+ for(const [num,cli,marche,key,obj] of IMP_AFAIRE){const id='imp'+num.replace(/\W/g,'');
+  if(get('dossiers',id)||all('dossiers').some(d=>normTxt(d.devis)===normTxt(num)))continue;const l=impLyc(key);if(!l)continue;
+  put('dossiers',{id,etape:1,devis:num,cree:td,recu:td,lyc:l.id,objet:obj,demandeur:cli&&marche?cli+' ('+marche+')':cli||marche,tech:'',fapv:null,bc:null,panier:[],autoc:[],pv:null,visite:'',ech:'',hEst:0,importe:true});
+  put('taches',{id:'k'+id,titre:'Devis à faire',doss:id,type:'Devis',cree:td,ech:'',done:false});n++}
+ const x=get('cfg','main')?mut('cfg','main'):{...c};x.imports=[...(x.imports||[]),'chrono2026b'];put('cfg',x);if(n)render()}
+function importDevis(){importAFaire();const c=cfg();if((c.imports||[]).includes('chrono2026a'))return;
  const L=all('lycees');let n=0;
  for(const [num,date,cli,marche,key,obj,mt] of IMP_DEVIS){const id='imp'+num.replace(/\W/g,'');
   if(get('dossiers',id)||all('dossiers').some(d=>normTxt(d.devis)===normTxt(num)))continue;
