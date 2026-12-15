@@ -178,7 +178,7 @@ const IMP_AFAIRE=[
 ['2026F-1208','G. MANDRAGOLA','Région Ouest A','rimbaud','Brasseurs d’air'],
 ['2026F-1209','G. MANDRAGOLA','Région Ouest A','cocteau','Brasseurs d’air'],
 ['2026F-1309','Julien CALVO','Région Ouest A','ferrages','Levée réserves 2026'],
-['2026F-1310','Julien CALVO','Région Ouest A','alpilles|miramas','Ajout serrure électronique'],
+['2026F-1310','Julien CALVO','Région Ouest A','alpilles|saint-remy','Ajout serrure électronique'],
 ['2026F-1364','L. JOUANDO','Région Ouest A','langevin','Remplacement 2 parafoudres'],
 ['2026F-1474','','Région Ouest A','latecoere','Réserves 2026']];
 const IMP_FALL={'alpilles|miramas':'l16',moulin:'l07',latecoere:'l15',rimbaud:'l02',cocteau:'l06',ferrages:'l13',
@@ -191,7 +191,10 @@ function importAFaire(){const c=cfg();if((c.imports||[]).includes('chrono2026b')
   put('dossiers',{id,etape:1,devis:num,cree:td,recu:td,lyc:l.id,objet:obj,demandeur:cli&&marche?cli+' ('+marche+')':cli||marche,tech:'',fapv:null,bc:null,panier:[],autoc:[],pv:null,visite:'',ech:'',hEst:0,importe:true});
   put('taches',{id:'k'+id,titre:'Devis à faire',doss:id,type:'Devis',cree:td,ech:'',done:false});n++}
  const x=get('cfg','main')?mut('cfg','main'):{...c};x.imports=[...(x.imports||[]),'chrono2026b'];put('cfg',x);if(n)render()}
-function importDevis(){importAFaire();const c=cfg();if((c.imports||[]).includes('chrono2026a'))return;
+function fixImports(){const c=cfg();if((c.imports||[]).includes('fix1310'))return;const d=get('dossiers','imp2026F1310'),sr=impLyc('alpilles|saint-remy'),mi=impLyc('alpilles|miramas');
+ if(d&&sr&&mi&&d.lyc===mi.id){const x=mut('dossiers',d.id);x.lyc=sr.id;put('dossiers',x)}
+ const y=get('cfg','main')?mut('cfg','main'):{...c};y.imports=[...(y.imports||[]),'fix1310'];put('cfg',y)}
+function importDevis(){importAFaire();fixImports();const c=cfg();if((c.imports||[]).includes('chrono2026a'))return;
  const L=all('lycees');let n=0;
  for(const [num,date,cli,marche,key,obj,mt] of IMP_DEVIS){const id='imp'+num.replace(/\W/g,'');
   if(get('dossiers',id)||all('dossiers').some(d=>normTxt(d.devis)===normTxt(num)))continue;
