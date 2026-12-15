@@ -67,12 +67,14 @@ const tech=id=>get('techs',id);
 const dzone=d=>lyc(d.lyc).zone;
 const mine=z=>{const m=cfg().mesZones||[];return !m.length||m.includes(z)};
 /* taux FAPV (en % du prix de vente), modifiables par dossier comme dans l'onglet FAPV d'Excel */
-const FTAUX=[['tcc','Encadrant (CDT)',11],['tra','Responsable d’affaires',3],['tet','Bureau d’études',3.5],['tfd','Frais divers',5.5],['tfg','Frais généraux',21.2]];
+const FTAUX=[['tcc','Encadrant (CDT)',14],['tra','Responsable d’affaires',6],['tet','Bureau d’études',1],['tfd','Frais divers (étude 1,5 + directeur 2 + agence 2)',5.5],['tfg','Frais généraux (holding, DR, DOP, DEX, RA)',21.2]];
+/* autres postes de la fiche, comptés à 1,00 (sans rendement) */
+const FAUTRES=[['st','Sous-traitants (€)'],['moy','Moyens de chantier : échafaudage, baraques (€)'],['fch','Frais de chantier : installation, nacelle, assurance, bureau de contrôle, transport… (€)'],['hdv','Heures frais de devis / études (66 €/h)']];
 const ftx=(f,k)=>f&&f[k]!=null&&f[k]!==''?f[k]:FTAUX.find(x=>x[0]===k)[2];
 function fapv(f){if(!f||!f.pv)return null;
- const ps=(f.pan||0)*1.2,st=((f.hc||0)*50+(f.hch||0)*56)*1.2+(f.fo||0)+ps,pct=(ftx(f,'tcc')+ftx(f,'tra')+ftx(f,'tet')+ftx(f,'tfd'))/100,fg=ftx(f,'tfg')/100;
+ const ps=(f.pan||0)*1.2,mo=((f.hc||0)*50+(f.hch||0)*56)*1.2,au=(f.st||0)+(f.moy||0)+(f.fch||0)+(f.hdv||0)*66,st=mo+(f.fo||0)+ps+au,pct=(ftx(f,'tcc')+ftx(f,'tra')+ftx(f,'tet')+ftx(f,'tfd'))/100,fg=ftx(f,'tfg')/100;
  const prc=st+f.pv*pct,mb=f.pv-prc,mbp=mb/f.pv*100,k=1-pct-fg;
- return {st,prc,mb,mbp,mn:f.pv-prc-f.pv*fg,mnp:(f.pv-prc-f.pv*fg)/f.pv*100,ok:mbp>=21.2-1e-9,pvMin:st/k,hMax:Math.max(0,(f.pv*k-(f.fo||0)-ps-(f.hch||0)*56*1.2)/60)}}
+ return {mo,ps,au,fo:f.fo||0,enc:f.pv*(ftx(f,'tcc')+ftx(f,'tra'))/100,etu:f.pv*ftx(f,'tet')/100,fdiv:f.pv*ftx(f,'tfd')/100,fgen:f.pv*fg,st,prc,mb,mbp,mn:f.pv-prc-f.pv*fg,mnp:(f.pv-prc-f.pv*fg)/f.pv*100,ok:mbp>=21.2-1e-9,pvMin:st/k,hMax:Math.max(0,(f.pv*k-(f.fo||0)-ps-au-(f.hch||0)*56*1.2)/60)}}
 const hEst=d=>d.hEst||(d.fapv?(d.fapv.hc||0)+(d.fapv.hch||0):0);
 const hPlan=id=>all('affect').filter(a=>a.doss===id).reduce((s,a)=>s+(a.h||0),0);
 const tVis=t=>{if(t.des&&pd(t.des)>TODAY)return false;if(!t.done&&t.titre==='Devis à relancer'){const d=get('dossiers',t.doss);if(d&&d.etape<2)return false}return true};
@@ -172,15 +174,17 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  ${block&&d.etape<7?`<div class="alert">${block}</div>`:''}${ui.msg?`<div class="ok">${esc(ui.msg)}</div>`:''}
  ${tabsHtml(d)}${ui.dt!=='apercu'?vDosTab(d):`<div class="grid g2"><div class="grid">
  ${d.etape<1?`<div class="card"><h2>Devis – chiffrage FAPV</h2><div class="mut">Le chiffrage s’ouvre une fois la visite faite.</div><button class="btn sm gh" style="margin-top:10px" data-dt="visite">Voir l’onglet Visite</button></div>`:`<div class="card"><h2>Devis – chiffrage FAPV</h2>
-  <div class="form2"><label>Total devis HT (€)<input data-f="pv" inputmode="decimal" value="${F('pv')}"></label><label>Fournitures Batiprix (€)<input data-f="fo" inputmode="decimal" value="${F('fo')}"></label>
+  <div class="form2"><label>Total devis HT (€)<input data-f="pv" inputmode="decimal" value="${F('pv')}"></label><label>Fournitures Batiprix en débours (€)<input data-f="fo" inputmode="decimal" placeholder="0 = aucun débours" value="${F('fo')}"></label>
   <label>Heures compagnon<input data-f="hc" inputmode="decimal" value="${F('hc')}"></label><label>Heures chef de chantier<input data-f="hch" inputmode="decimal" value="${F('hch')}"></label>
   <label>Panier REXEL / SONEPAR (€)<input data-f="pan" inputmode="decimal" value="${F('pan')}"></label><label>N° de devis<input data-g="devis" value="${esc(d.devis)}"></label></div>
   <details class="ftaux" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Taux du chiffrage (% du prix de vente) : ${FTAUX.map(([k,,v])=>fr(ftx(d.fapv,k),1)+' %').join(' · ')}</summary>
   <div class="form2" style="margin-top:8px">${FTAUX.map(([k,l,v])=>`<label>${l} (%)<input data-f="${k}" inputmode="decimal" placeholder="${fr(v,1)}" value="${F(k)}"></label>`).join('')}</div>
-  <div class="mut">Laissez vide pour garder le taux par défaut (entre parenthèses dans la case).</div></details>
+  <div class="mut">Laissez vide pour garder le taux de la fiche vierge (indiqué en gris dans la case).</div></details>
+  <details class="ftaux" style="margin-top:8px" ${FAUTRES.some(([k])=>F(k)!=='')?'open':''}><summary style="cursor:pointer;font-weight:600">Autres postes : sous-traitants, moyens et frais de chantier</summary>
+  <div class="form2" style="margin-top:8px">${FAUTRES.map(([k,l])=>`<label>${l}<input data-f="${k}" inputmode="decimal" value="${F(k)}"></label>`).join('')}</div></details>
   <div id="verd" style="margin-top:14px">${verdHtml(f)}</div>
   ${d.etape<=2?`<label class="devenv ${d.devisEnv?'on':''}"><input type="checkbox" data-devenv ${d.devisEnv?'checked':''}><span><b>Devis envoyé au client</b>${d.devisEnv?`<br><span class="mut">Envoyé le ${dfr(d.devisEnv)} · relance dans vos tâches le ${dfr(relanceDate(d.devisEnv))}</span>`:'<br><span class="mut">Cochez quand le devis est parti : une relance apparaîtra dans vos tâches 1 mois après.</span>'}</span></label>`:d.devisEnv?`<div class="mut" style="margin-top:10px">Devis envoyé le ${dfr(d.devisEnv)}.</div>`:''}
-  <div class="note">Main-d’œuvre : compagnon 50 €/h, chef de chantier 56 €/h, rendement 1,20. Panier × 1,20. Fournitures Batiprix sans débours. Marge brute = prix de vente − prix de revient chantier (avant frais généraux).</div></div>`}
+  <div class="note">Même calcul que l’onglet FAPV : compagnon 50 €/h et chef de chantier 56 €/h avec rendement 1,20, panier × 1,20, autres postes × 1,00. Marge brute = prix de vente − prix de revient chantier (avant frais généraux).</div></div>`}
  <div class="card"><h2>Bons de commande fournisseur</h2>
   ${docsOf(d.id).filter(x=>x.type==='Bon de commande fournisseur').map(x=>doc('BCF',esc(x.nom),`${esc(x.type)} · ${esc(x.cree)}`,`<a class="btn sm gh" href="${esc(safeSrc(x.src)||'#')}" target="_blank" rel="noopener">Ouvrir</a>`)).join('')}
   <div style="margin-top:10px"><label class="drop dropbcf" style="display:block;cursor:pointer">Glissez ici vos <b>bons de commande fournisseur</b> (REXEL, SONEPAR…) ou cliquez<input type="file" id="bcffile" multiple accept=".pdf,image/*" style="display:none"></label></div><div class="mut" id="bcmsg"></div></div>
@@ -200,7 +204,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  </div></div>`}`}
 function verdHtml(f){if(!f)return '<div class="verd" style="background:var(--line2);color:var(--mut)">Saisissez le total devis HT pour obtenir le verdict.</div>';
  return `<div class="verd" style="background:var(--${f.ok?'g':'r'}-l);color:var(--${f.ok?'g':'r'})">${f.ok?'✓ Rentable':'✗ Sous le seuil'} · marge brute ${fr(f.mbp,2)} % (${eur(f.mb)}) · marge nette ${fr(f.mnp,2)} %</div>
- <div class="mut" style="margin-top:6px">Prix de revient chantier ${eur(f.prc)} · marge nette ${new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(f.mn)} €</div>
+ <table class="fdet" style="margin-top:8px;font-size:13px;border-collapse:collapse;width:100%">${[['Main-d’œuvre (estimatif × 1,20)',f.mo],['Fournitures en débours',f.fo],['Panier × 1,20',f.ps],['Sous-traitants, moyens, frais de chantier',f.au],['Sous-total revient (MO + FO)',f.st,1],['Encadrement',f.enc],['Études',f.etu],['Frais divers',f.fdiv],['Prix de revient chantier',f.prc,1],['Frais généraux',f.fgen],['Prix de revient final',f.prc+f.fgen,1]].filter(x=>x[2]||x[1]).map(([l,v,b])=>`<tr style="${b?'font-weight:700;border-top:1px solid var(--line)':''}"><td style="padding:2px 0">${l}</td><td style="text-align:right;padding:2px 0">${new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v)} €</td></tr>`).join('')}</table>
  ${f.ok?'':`<div class="mut" style="margin-top:8px">Pour 21,20 % : prix minimum <b>${eur(f.pvMin)}</b>, ou au plus <b>${fr(f.hMax)} h</b> de compagnon.</div>`}`}
 
 /* ---------- Zones et lycées ---------- */
@@ -798,6 +802,7 @@ document.addEventListener('input',e=>{const el=e.target;
  if(el.id==='lsearch'){ui.ls=el.value;const p=el.selectionStart;render();const n=$('lsearch');n.focus();n.setSelectionRange(p,p)}
  else if(el.dataset.f){const d=mut('dossiers',route().slice(8));const g=k=>num(document.querySelector(`[data-f="${k}"]`).value);
   const tx={};FTAUX.forEach(([k])=>{const v=document.querySelector(`[data-f="${k}"]`).value.trim();if(v!=='')tx[k]=num(v)});
+  FAUTRES.forEach(([k])=>{const v=g(k);if(v)tx[k]=v});
   d.fapv=g('pv')?{pv:g('pv'),fo:g('fo'),hc:g('hc'),hch:g('hch'),pan:g('pan'),...tx}:null;$('verd').innerHTML=verdHtml(fapv(d.fapv));put('dossiers',d,800)}
  else if(el.dataset.g){const d=mut('dossiers',route().slice(8));d[el.dataset.g]=el.dataset.g==='hEst'?num(el.value):el.value;put('dossiers',d,800)}
  else if(el.dataset.pf2&&el.tagName!=='SELECT'&&el.type!=='date'){const k=el.dataset.pf2;editPt(x=>{x[k]=el.value})}
