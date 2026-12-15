@@ -166,7 +166,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  let block='',warn='';
  if(d.etape===2&&f&&!f.ok)warn=`Devis sous le seuil : marge brute ${fr(f.mbp,2)} % (seuil 21,20 %). Vous pouvez quand même le passer en « Devis accepté ».`;
  else if(d.etape===2&&!f)warn='Le chiffrage FAPV n’est pas rempli. Vous pouvez quand même continuer.';
- else if(d.etape===6&&!d.pv)block='Le PV doit être signé par le client (appli téléphone du technicien).';
+ else if(d.etape===6&&!d.pv)block='Le PV doit être signé : par le client sur le téléphone du technicien, ou avec votre PV de réception (Documents du dossier).';
  const doc=(ty,t,s,st)=>`<div class="doc"><i>${ty}</i><div><b>${t}</b><div class="mut">${s}</div></div>${st}</div>`;
  const F=k=>d.fapv&&d.fapv[k]!=null?d.fapv[k]:'';
  return `<div class="mut" style="margin-bottom:6px"><a href="#demandes">Demandes</a> › ${esc(zone(l.zone).nom)} › ${esc(l.nom)} · ${esc(l.ville)}</div>
@@ -196,6 +196,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
   ${d.etape<2?'':doc('XLS','Devis Batiprix + FAPV',f?`Marge brute ${fr(f.mbp,2)} % · seuil 21,20 %`:'À chiffrer',f?`<span class="pill ${f.ok?'p-g':'p-r'}">${f.ok?'Rentable':'Sous le seuil'}</span>`:'<span class="pill p-n">À faire</span>')}
   ${doc('PDF','Fiche d’autocontrôle',`${ac.filter(Boolean).length}/${AUTOC.length} points validés par le technicien`,ac.length&&ac.every(Boolean)?'<span class="pill p-g">Complète</span>':'<span class="pill p-n">À venir</span>')}
   ${doc('PDF','PV de fin d’intervention',d.pv?`Signé par ${esc(d.pv.nom)} le ${esc(d.pv.quand)} · empreinte ${esc(d.pv.empreinte)}`:'Signé par le client sur le téléphone',d.pv?'<span class="pill p-g">Signé</span>':'<span class="pill p-n">À venir</span>')}
+  ${d.etape>=3?doc('PV','PV de réception',d.pvr&&d.pvr.signe?`${esc(PVRDEC[d.pvr.decision]||'')} · signé le ${esc(d.pvr.quand)}`:'Fait par vous, avec le client',`<a class="btn sm ${d.pvr&&d.pvr.signe?'gh':'pri'}" href="#pvr-${d.id}">${d.pvr&&d.pvr.signe?'Voir':'Faire le PV'}</a>`):''}
  </div></div>
  <div class="grid">
  <div class="card"><h2>Charge</h2><label>Heures estimées<input data-g="hEst" inputmode="decimal" value="${d.hEst||''}" placeholder="${d.fapv?fr((d.fapv.hc||0)+(d.fapv.hch||0))+' (FAPV)':''}"></label><label style="margin-top:10px">Échéance souhaitée<input type="date" data-g="ech" value="${esc(d.ech)}"></label>
@@ -586,6 +587,7 @@ function vVisiteMob(d){const l=lyc(d.lyc),C=constatsOf(d.id),rv=rvOf(d),Dc=docsO
  ${ui.msg?`<div class="ok">${esc(ui.msg)}</div>`:''}
  <div class="card"><h2>Client</h2>${d.demandeur?`<div><b>Demandeur :</b> ${esc(d.demandeur)}</div>`:''}${l.contact?`<div><b>Contact lycée :</b> ${esc(l.contact)}</div>`:''}<div class="mut">Reçue le ${dfr(d.recu||d.cree)}${d.ech?' · échéance '+dfr(d.ech):''}</div>${d.desc?`<p>${esc(d.desc)}</p>`:''}</div>
  ${Dc.length?`<div class="card"><h2>Documents reçus (${Dc.length})</h2>${Dc.map(x=>`<button class="val" data-opendoc="${x.id}" style="width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;cursor:pointer">${isImg(x)?`<img alt="" src="${esc(safeSrc(x.src))}" style="width:44px;height:44px;object-fit:cover;border-radius:6px">`:`<span class="pnum" style="--c:#8a8880">${isPdf(x)?'PDF':'F'}</span>`}<div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">${esc(x.nom)}</b><div class="mut">${esc(x.type)}</div></div><span class="mut">›</span></button>`).join('')}</div>`:''}
+<a class="btn" href="#pvr-${d.id}" style="display:block;text-align:center;margin-bottom:12px">📝 PV de réception${d.pvr&&d.pvr.signe?' (signé)':''}</a>
 ${visiteForm(d)}`}
 function visiteForm(d){const C=constatsOf(d.id),rv=rvOf(d),rd=rdvDos(d.id);return `${rv.fini?'':`<div class="card" style="margin-bottom:12px"><div class="row"><div style="flex:1">${rd?`<b>RDV de visite : ${esc(dfr(rd.date))}${rd.h?' à '+esc(rd.h.replace(':','h')):''}</b>${rd.lieu?'<div class="mut">'+esc(rd.lieu)+'</div>':''}`:'<span class="mut">Visite pas encore programmée.</span>'}</div>${rd?`<button class="btn sm gh" data-rdv="${rd.id}">Modifier</button>`:`<button class="btn sm pri" data-rdvdos="${d.id}">Programmer la visite</button>`}</div></div>`}<h2 style="margin:18px 0 8px">Constats de visite (${C.length})</h2>
  <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px"><label class="btn big pri" style="cursor:pointer">📷 Photo<input type="file" accept="image/*" capture="environment" data-cnew="photo" style="display:none"></label><button class="btn big gh" data-cnew="note">✎ Note</button></div>
@@ -629,6 +631,50 @@ async function addCPhotos(files,cid,did){const m=$('cmsg');if(m)m.textContent='E
  try{const ph=await photoFiles(files);if(cid)editC(cid,c=>{c.photos=[...(c.photos||[]),...ph]});else if(files.length>1)ph.forEach(p=>newConstat(did,{photos:[p]}));else{const c=newConstat(did,{photos:ph});ui.focusC=c.id}
   const n=$('cmsg');if(n)n.textContent='';render()}catch(e){const n=$('cmsg');if(n)n.textContent='Échec de l’envoi : '+((e&&e.message)||e)}}
 
+/* ================= PV de réception (fait par le conducteur de travaux) ================= */
+const PVRDEC={sans:'Réception prononcée sans réserve',avec:'Réception prononcée avec réserves',refus:'Réception refusée / ajournée'};
+const pvrOf=d=>d.pvr||{};
+function vPVR(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introuvable.</p>';const l=lyc(d.lyc),p=pvrOf(d),S=!!p.signe,mob=isMobile();
+ const back=mob?`#dossier-${d.id}`:`#dossier-${d.id}`;
+ const P=pointsOf(d.id).filter(x=>x.statut!=='termine');
+ const v=k=>esc(p[k]??'');
+ const inp=(k,ph,t='text')=>S?`<div><b>${v(k)||'—'}</b></div>`:`<input data-pvr="${k}" type="${t}" value="${v(k)}" placeholder="${esc(ph||'')}">`;
+ const txt=(k,ph)=>S?`<div style="white-space:pre-wrap">${v(k)||'—'}</div>`:`<textarea data-pvr="${k}" placeholder="${esc(ph||'')}">${v(k)}</textarea>`;
+ const sig=(k,titre,nomk,ph)=>`<div class="pvrsig" style="flex:1;min-width:240px"><b>${titre}</b><label style="margin-top:6px">Nom et fonction${inp(nomk,ph)}</label>
+  ${S?(p[k]?`<img alt="Signature" src="${esc(p[k])}" style="width:100%;max-height:160px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff">`:'<div class="mut">Pas de signature</div>'):`<canvas class="sig" data-pvrsig="${k}"></canvas><button type="button" class="btn sm gh noprint" data-pvrclear="${k}" style="margin-top:6px">Effacer</button>`}</div>`;
+ return `<div class="head"><h1>PV de réception</h1><button class="btn" data-printpvr>🖨 Imprimer</button><a class="btn gh" href="${back}">‹ Retour</a></div>
+ ${ui.msg?`<div class="ok noprint">${esc(ui.msg)}</div>`:''}
+ <div class="card print pvr" style="max-width:860px">
+ <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><img src="${LOGO}" alt="Spie batignolles énergie" style="width:150px"><div style="text-align:right"><b style="font-size:18px">Procès-verbal de réception des travaux</b><div class="mut">${d.devis?'Devis n° '+esc(d.devis):''}</div></div></div>
+ <div class="form2">
+  <label>Site<div><b>${esc(l.nom)}</b> <span class="mut">${esc(l.ville)}</span></div></label>
+  <label>Objet des travaux<div><b>${esc(d.objet)}</b></div></label>
+  <label>Maître d’ouvrage / client${inp('mo','Ex. Région Sud – lycée '+l.nom)}</label>
+  <label>Entreprise<div><b>Spie batignolles énergie</b></div></label>
+  <label>Date de la réception${S?`<div><b>${p.date?pd(p.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'—'}</b></div>`:`<input data-pvr="date" type="date" value="${esc(p.date||iso(TODAY))}">`}</label>
+  <label>Personnes présentes${inp('presents','Noms, fonctions')}</label>
+ </div>
+ <h3 style="margin:16px 0 6px">Décision</h3>
+ ${S?`<b>${esc(PVRDEC[p.decision]||'—')}</b>`:Object.entries(PVRDEC).map(([k,t])=>`<label style="display:flex;gap:10px;align-items:center;font-weight:500;min-height:38px"><input type="radio" name="pvrdec" data-pvr="decision" value="${k}" ${p.decision===k?'checked':''} style="width:20px;min-height:20px">${t}</label>`).join('')}
+ <h3 style="margin:16px 0 6px">Réserves</h3>
+ ${!S&&P.length?`<button type="button" class="btn sm gh noprint" data-pvrpts>Reprendre les ${P.length} point(s) non levé(s) du dossier</button>`:''}
+ ${txt('reserves','Une réserve par ligne. Laisser vide si aucune réserve.')}
+ <div class="form2" style="margin-top:8px"><label>Délai de levée des réserves${inp('delai','Ex. 30 jours, avant le 31/01/2027')}</label></div>
+ <h3 style="margin:16px 0 6px">Observations</h3>${txt('obs','Essais réalisés, documents remis (DOE, notices), remarques…')}
+ <h3 style="margin:16px 0 6px">Signatures</h3>
+ <div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">${sig('sigc','Pour le maître d’ouvrage / client','nomc','Nom, fonction')}${sig('sigs','Pour Spie batignolles énergie','noms','Nom, conducteur de travaux')}</div>
+ ${S?`<div class="note">PV signé le ${esc(p.quand)} · empreinte ${esc(p.empreinte)}</div>
+   <button class="btn sm gh noprint" data-pvrundo style="margin-top:10px;color:var(--r)">Annuler la signature pour modifier</button>`
+  :`<div class="noprint" style="margin-top:14px"><button class="btn pri" data-pvrsign style="width:100%">Valider et signer le PV</button><div class="mut" style="margin-top:6px">Le PV est enregistré dans le dossier. Vous pouvez aussi l’imprimer vierge pour le faire signer sur papier.</div></div>`}
+ </div>`}
+function editPVR(id,fn,delay){const d=mut('dossiers',id);if(!d)return;d.pvr={...(d.pvr||{})};fn(d.pvr,d);put('dossiers',d,delay)}
+function initPvrSig(){const id=route().slice(4);document.querySelectorAll('canvas[data-pvrsig]').forEach(c=>{const k=c.dataset.pvrsig;const r=c.getBoundingClientRect(),z=window.devicePixelRatio||1;c.width=r.width*z;c.height=r.height*z;const x=c.getContext('2d');x.scale(z,z);x.lineWidth=2.2;x.lineCap='round';x.strokeStyle='#1d1d1b';
+ const old=(get('dossiers',id)||{}).pvr;if(old&&old[k]){const im=new Image();im.onload=()=>x.drawImage(im,0,0,r.width,r.height);im.src=old[k]}
+ let on=false;const P=e=>{const b=c.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+ c.onpointerdown=e=>{on=true;sigBusy=true;c.setPointerCapture(e.pointerId);x.beginPath();x.moveTo(...P(e))};
+ c.onpointermove=e=>{if(!on)return;x.lineTo(...P(e));x.stroke()};
+ c.onpointerup=()=>{if(!on)return;on=false;const u=c.toDataURL('image/png');editPVR(id,p=>{p[k]=u},300)}})}
+
 /* ================= mon agenda (rendez-vous du conducteur) ================= */
 const RDVT={visite:['Visite','#b07d00'],reunion:['Réunion','#2f6fd0'],reception:['Réception / levée de réserves','#2e8b57'],autre:['Autre','#6b6a66']};
 const rdvOf=date=>all('rdv').filter(r=>r.date===date).sort((a,b)=>(a.h||'99').localeCompare(b.h||'99'));
@@ -662,11 +708,11 @@ function render(){{const h=route();if(h==='version-telephone'||h==='version-ordi
  if(me&&me.role==='tech'){if(!tech(me.tech)){setMe(null);return render()}ui.curDos=ui.cur;m.innerHTML=vPhone(false);ui.msg='';if(ui.tv==='pv')initSig();initViewer();showPage();return}
  ui.curDos=r.startsWith('dossier-')?r.slice(8):r==='telephone'?ui.cur:'';
  let page;try{
- page=cdtMob()?(r==='dossiers'?vDossiersMob():r==='compte'?vCompte():r==='planning'?vPlanMob():r==='agenda'?vAgenda(true):r.startsWith('dossier-')&&get('dossiers',r.slice(8))?vVisiteMob(get('dossiers',r.slice(8))):r.startsWith('rv-')?vRV(r.slice(3)):vVisites()):r==='accueil'?vAccueil():r==='agenda'?vAgenda(false):r==='jour'?vJour():r==='plus'?vPlus():r==='demandes'?vDemandes():r==='dossiers'?vDossiers():r==='lycees'?vLycees():r==='planning'?vPlanning():r==='equipe'?vEquipe():r==='commandes'?vCommandes():r==='points'?vPointsAll():r.startsWith('rapport-')?vRapport(r.slice(8)):r.startsWith('levee-')?vLevee(r.slice(6)):r.startsWith('rv-')?vRV(r.slice(3)):r==='telephone'?(ui.pmode==='cdt'?phoneHead()+cdtPreview():vPhone(true)):r.startsWith('dossier-')?vDossier(r.slice(8)):r.startsWith('imprimer-')?vPrint(r.slice(9)):vTaches();
+ page=cdtMob()?(r==='dossiers'?vDossiersMob():r==='compte'?vCompte():r==='planning'?vPlanMob():r==='agenda'?vAgenda(true):r.startsWith('dossier-')&&get('dossiers',r.slice(8))?vVisiteMob(get('dossiers',r.slice(8))):r.startsWith('rv-')?vRV(r.slice(3)):r.startsWith('pvr-')?vPVR(r.slice(4)):vVisites()):r==='accueil'?vAccueil():r==='agenda'?vAgenda(false):r==='jour'?vJour():r==='plus'?vPlus():r==='demandes'?vDemandes():r==='dossiers'?vDossiers():r==='lycees'?vLycees():r==='planning'?vPlanning():r==='equipe'?vEquipe():r==='commandes'?vCommandes():r==='points'?vPointsAll():r.startsWith('rapport-')?vRapport(r.slice(8)):r.startsWith('levee-')?vLevee(r.slice(6)):r.startsWith('rv-')?vRV(r.slice(3)):r.startsWith('pvr-')?vPVR(r.slice(4)):r==='telephone'?(ui.pmode==='cdt'?phoneHead()+cdtPreview():vPhone(true)):r.startsWith('dossier-')?vDossier(r.slice(8)):r.startsWith('imprimer-')?vPrint(r.slice(9)):vTaches();
  }catch(e){console.error(e);page=`<div class="card" style="max-width:640px"><h2>Cette page ne s’affiche pas</h2><div>Une donnée de ce dossier pose problème. Envoyez une capture de ce message pour la correction :</div><pre style="white-space:pre-wrap;font-size:12px;background:var(--line2);padding:8px;border-radius:8px">${esc(r)}\n${esc(e&&e.message||e)}\n${esc((e&&e.stack||'').split('\n').slice(1,3).join('\n'))}</pre><a class="btn" href="#dossiers">Retour aux dossiers</a></div>`}
  m.innerHTML=page+(cdtMob()?bnavHtml():'');
  labelStack();showPage();
- ui.msg='';if(r==='telephone'&&ui.tv==='pv')initSig();initViewer();
+ ui.msg='';if(r==='telephone'&&ui.tv==='pv')initSig();if(r.startsWith('pvr-'))initPvrSig();initViewer();
  if(ui.focusC){const t=document.querySelector(`[data-ctxt="${ui.focusC}"]`);ui.focusC=null;if(t){t.scrollIntoView({block:'center'});t.focus()}}}
 window.matchMedia(MQ).addEventListener('change',()=>render());
 window.addEventListener('hashchange',()=>{ui.sel=null;ui.add=false;if(!route().startsWith('dossier-')){ui.dt='apercu';ui.doc=null}window.scrollTo(0,0);render()});
@@ -776,6 +822,17 @@ H('[data-a="newdos"]',()=>(newFiles=[],dlg(`<h2>Nouvelle demande</h2><label>Lyc�
 H('[data-a="newtech"]',()=>techDlg(null)),H('[data-a="newst"]',()=>techDlg(null,true)),
 H('[data-tstep]',el=>{const[k,dl]=el.dataset.tstep.split('|'),i=document.querySelector(`[data-f="${k}"]`);if(!i)return;const cur=i.value.trim()===''?FTAUX.find(x=>x[0]===k)[2]:num(i.value);
  i.value=String(Math.max(0,Math.round((cur+ +dl)*10)/10)).replace('.',',');i.dispatchEvent(new Event('input',{bubbles:true}))}),
+H('[data-pvrclear]',el=>{const k=el.dataset.pvrclear;editPVR(route().slice(4),p=>{delete p[k]});const c=document.querySelector(`canvas[data-pvrsig="${k}"]`);if(c)c.getContext('2d').clearRect(0,0,c.width,c.height)}),
+H('[data-pvrpts]',()=>{const id=route().slice(4),L=pointsOf(id).filter(x=>x.statut!=='termine').map(x=>`${x.num}. ${x.titre}${x.ref?' ('+x.ref+')':''}`);const t=document.querySelector('[data-pvr="reserves"]');const cur=t?t.value.trim():'';const v=(cur?cur+'\n':'')+L.join('\n');editPVR(id,p=>{p.reserves=v;if(!p.decision)p.decision='avec'});render()}),
+H('[data-pvrsign]',()=>{const id=route().slice(4),d0=get('dossiers',id),p=pvrOf(d0);const miss=[];if(!p.decision)miss.push('la décision');if(!(p.nomc||'').trim())miss.push('le nom du client');if(!p.sigc)miss.push('la signature du client');if(!p.sigs)miss.push('votre signature');
+ if(p.decision==='avec'&&!(p.reserves||'').trim())miss.push('les réserves');
+ if(miss.length){ui.msg='';dlg(`<h2>PV incomplet</h2><div>Il manque : ${miss.join(', ')}.</div>`,()=>{});return}
+ const now=new Date(),q=`${iso(now)} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;let h=0;for(const c of (p.nomc||'')+q+id+(p.reserves||''))h=(h*31+c.charCodeAt(0))>>>0;const emp=h.toString(16).padStart(8,'0');
+ editPVR(id,(x,d)=>{if(!x.date)x.date=iso(TODAY);x.signe=true;x.quand=q;x.empreinte=emp;if(x.decision!=='refus'){d.pv={nom:x.nomc,quand:q,empreinte:emp,par:'conducteur',decision:x.decision};if(d.etape<6)d.etape=6}});
+ if(p.decision==='refus')addTask('Réception refusée – reprendre les travaux',id,'Intervention');else addTask(p.decision==='avec'?'Lever les réserves de réception':'PV de réception signé – clore le dossier',id,'Intervention');
+ ui.msg='PV de réception signé et enregistré dans le dossier.';render()}),
+H('[data-pvrundo]',()=>{const id=route().slice(4);dlg('<h2>Annuler la signature du PV ?</h2><div>Le PV redevient modifiable ; il faudra le signer à nouveau.</div>',()=>{editPVR(id,(x,d)=>{delete x.signe;delete x.quand;delete x.empreinte;if(d.pv&&d.pv.par==='conducteur')delete d.pv})})}),
+H('[data-printpvr]',()=>window.print()),
 H('[data-stsadd]',()=>{const d=mut('dossiers',route().slice(8));if(!d)return;d.fapv=d.fapv||{pv:0};d.fapv.sts=[...(d.fapv.sts||[]),{tech:'',presta:'',mt:0,coef:1}];put('dossiers',d);render()}),
 H('[data-stsdel]',el=>{const d=mut('dossiers',route().slice(8));if(!d||!d.fapv||!d.fapv.sts)return;d.fapv.sts.splice(+el.dataset.stsdel,1);put('dossiers',d);render()}),H('[data-et]',el=>techDlg(el.dataset.et)),
 H('[data-a="visite"]',()=>{const id=route().slice(8);dlg(`<h2>Rapport de visite</h2><label>Constats et travaux à prévoir<textarea id="rv"></textarea></label>`,()=>{const v=$('rv').value.trim();if(!v)return false;const d=mut('dossiers',id);d.visite=v;put('dossiers',d)})}),
@@ -842,6 +899,7 @@ document.addEventListener('input',e=>{const el=e.target;
  else if(el.dataset.sts){const[i,k]=el.dataset.sts.split('|'),d=mut('dossiers',route().slice(8));if(!d||!d.fapv||!d.fapv.sts||!d.fapv.sts[i])return;
   d.fapv.sts[i][k]=k==='mt'||k==='coef'?(el.value.trim()===''&&k==='coef'?1:num(el.value)):el.value;
   const f=fapv(d.fapv);$('verd').innerHTML=verdHtml(f);const T=$('ststot');if(T)T.textContent=eur((d.fapv.sts||[]).reduce((a,x)=>a+(x.mt||0)*(x.coef||1),0));put('dossiers',d,800)}
+ else if(el.dataset.pvr&&route().startsWith('pvr-')){const k=el.dataset.pvr;if(el.type==='radio'&&!el.checked)return;editPVR(route().slice(4),p=>{p[k]=el.value},el.type==='radio'?0:800)}
  else if(el.dataset.g){const d=mut('dossiers',route().slice(8));d[el.dataset.g]=el.dataset.g==='hEst'?num(el.value):el.value;put('dossiers',d,800)}
  else if(el.dataset.pf2&&el.tagName!=='SELECT'&&el.type!=='date'){const k=el.dataset.pf2;editPt(x=>{x[k]=el.value})}
  else if(el.dataset.ctxt){const v=el.value;editC(el.dataset.ctxt,c=>{c.txt=v},800);later=true}
