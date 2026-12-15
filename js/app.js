@@ -153,12 +153,14 @@ function vDemandes(){const D0=all('dossiers').filter(d=>d.etape<=2);
 
 /* ---------- Dossiers ---------- */
 function vDossiers(){const fl=ui.lf?lyc(ui.lf):null;
- const L=all('dossiers').filter(d=>ui.lf?d.lyc===ui.lf:inZf(dzone(d))).sort((a,b)=>a.etape-b.etape||a.cree.localeCompare(b.cree));
+ const L=all('dossiers').filter(d=>ui.lf?d.lyc===ui.lf:inZf(dzone(d)));
+ const G=new Map();L.forEach(d=>{if(!G.has(d.lyc))G.set(d.lyc,[]);G.get(d.lyc).push(d)});
+ const groups=[...G.entries()].map(([id,ds])=>({l:lyc(id),id,ds:ds.sort((a,b)=>a.etape-b.etape||(a.cree||'').localeCompare(b.cree||''))})).sort((a,b)=>a.l.nom.localeCompare(b.l.nom)||(a.l.ville||'').localeCompare(b.l.ville||''));
+ const row=d=>{const t=tech(d.tech);return `<tr><td>${esc(d.objet)}</td><td><span class="pill ${d.etape===7?'p-g':d.etape>=4?'p-b':'p-o'}">${STEPS[d.etape]}</span></td><td>${t?esc(tnom(t)):'<span class="mut">—</span>'}</td><td class="n">${hEst(d)?fr(hPlan(d.id))+' / '+fr(hEst(d))+' h':'—'}</td><td class="n">${d.fapv&&d.fapv.pv?eur(d.fapv.pv):'—'}</td><td><a class="btn sm gh" href="#dossier-${d.id}">Ouvrir</a></td></tr>`};
  return `<div class="head"><h1>Dossiers${fl?' – '+esc(fl.nom):''}</h1>${fl?'<button class="btn gh" data-a="clearlf">Tous les dossiers</button>':''}<button class="btn pri" data-a="newdos">+ Nouvelle demande</button></div>
  ${fl?'':`<div class="chips">${zoneChips()}</div>`}
- <div class="card"><table class="stack"><thead><tr><th>Lycée</th><th>Objet</th><th>Étape</th><th>Technicien</th><th class="n">Heures</th><th class="n">Devis HT</th><th></th></tr></thead><tbody>
- ${L.map(d=>{const l=lyc(d.lyc),t=tech(d.tech);return `<tr><td><b>${esc(l.nom)}</b><div class="mut">${esc(l.ville)} · ${esc(zone(l.zone).nom)}</div></td><td>${esc(d.objet)}</td><td><span class="pill ${d.etape===7?'p-g':d.etape>=4?'p-b':'p-o'}">${STEPS[d.etape]}</span></td><td>${t?esc(t.nom):'<span class="mut">—</span>'}</td><td class="n">${hEst(d)?fr(hPlan(d.id))+' / '+fr(hEst(d))+' h':'—'}</td><td class="n">${d.fapv?eur(d.fapv.pv):'—'}</td><td><a class="btn sm gh" href="#dossier-${d.id}">Ouvrir</a></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Aucun dossier.</td></tr>'}
- </tbody></table></div>`}
+ ${groups.map(g=>`<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:4px"><div><b style="font-size:16px">${esc(g.l.nom)}</b> <span class="mut">${esc(g.l.ville)} · ${esc(zone(g.l.zone).nom)}</span></div><span class="mut">${g.ds.length} dossier${g.ds.length>1?'s':''}</span></div>
+ <table class="stack" style="table-layout:fixed;width:100%"><colgroup><col style="width:36%"><col style="width:16%"><col style="width:17%"><col style="width:11%"><col style="width:11%"><col style="width:9%"></colgroup><thead><tr><th>Objet</th><th>Étape</th><th>Technicien</th><th class="n">Heures</th><th class="n">Devis HT</th><th></th></tr></thead><tbody>${g.ds.map(row).join('')}</tbody></table></div>`).join('')||'<div class="card"><div class="empty">Aucun dossier.</div></div>'}`}
 
 function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introuvable. <a href="#dossiers">Retour</a></p>';
  const l=lyc(d.lyc),f=fapv(d.fapv),pan=d.panier||[],ac=d.autoc||[];
