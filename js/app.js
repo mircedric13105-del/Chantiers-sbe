@@ -163,9 +163,10 @@ function vDossiers(){const fl=ui.lf?lyc(ui.lf):null;
 function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introuvable. <a href="#dossiers">Retour</a></p>';
  const l=lyc(d.lyc),f=fapv(d.fapv),pan=d.panier||[],ac=d.autoc||[];
  const nextLbl=['Visite faite','Devis envoyé','Devis accepté','À programmer','Intervention démarrée','Intervention terminée','PV signé'][d.etape];
- let block='';
- if(d.etape===2&&(!f||!f.ok))block='Le devis doit être chiffré et rentable (marge brute ≥ 21,20 %).';
- else if(d.etape===2&&!d.tech)block='Choisissez le technicien en charge avant de valider le devis.';
+ let block='',warn='';
+ if(d.etape===2&&f&&!f.ok)warn=`Devis sous le seuil : marge brute ${fr(f.mbp,2)} % (seuil 21,20 %). Vous pouvez quand même le passer en « Devis accepté ».`;
+ else if(d.etape===2&&!f)warn='Le chiffrage FAPV n’est pas rempli. Vous pouvez quand même continuer.';
+ if(d.etape===2&&!d.tech)warn+=(warn?' ':'')+'Pensez à choisir le technicien en charge.';
  else if(d.etape===6&&!d.pv)block='Le PV doit être signé par le client (appli téléphone du technicien).';
  const doc=(ty,t,s,st)=>`<div class="doc"><i>${ty}</i><div><b>${t}</b><div class="mut">${s}</div></div>${st}</div>`;
  const F=k=>d.fapv&&d.fapv[k]!=null?d.fapv[k]:'';
@@ -174,7 +175,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  ${d.etape<7?`<button class="btn pri" data-a="next" ${block?'disabled':''}>Passer à : ${nextLbl}</button>`:'<span class="pill p-g">Dossier clos</span>'}</div>
  <div class="mut">${d.devis?'Devis N° '+esc(d.devis)+' · ':''}demande reçue le ${dfr(d.recu||d.cree)}${d.demandeur?' · '+esc(d.demandeur):''}</div>
  <div class="steps">${STEPS.map((s,i)=>i<d.etape?`<button class="st dn" data-backto="${i}" title="Revenir à l’étape « ${s} »"><span>✓</span>${s}</button>`:`<div class="st ${i===d.etape?'cur':''}"><span>${i+1}</span>${s}</div>`).join('')}</div>${d.etape>0?`<div class="mut" style="margin:-10px 0 14px">Pour revenir en arrière, cliquez sur une étape déjà validée (✓).</div>`:''}
- ${block&&d.etape<7?`<div class="alert">${block}</div>`:''}${ui.msg?`<div class="ok">${esc(ui.msg)}</div>`:''}
+ ${block&&d.etape<7?`<div class="alert">${block}</div>`:''}${warn&&!block&&d.etape<7?`<div class="alert" style="background:var(--o-l);color:var(--o)">⚠ ${warn}</div>`:''}${ui.msg?`<div class="ok">${esc(ui.msg)}</div>`:''}
  ${tabsHtml(d)}${ui.dt!=='apercu'?vDosTab(d):`<div class="grid g2"><div class="grid">
  ${d.etape<1?`<div class="card"><h2>Devis – chiffrage FAPV</h2><div class="mut">Le chiffrage s’ouvre une fois la visite faite.</div><button class="btn sm gh" style="margin-top:10px" data-dt="visite">Voir l’onglet Visite</button></div>`:`<div class="card"><h2>Devis – chiffrage FAPV</h2>
   <div class="form2"><label>Total devis HT (€)<input data-f="pv" inputmode="decimal" value="${F('pv')}"></label><label>Fournitures Batiprix en débours (€)<input data-f="fo" inputmode="decimal" placeholder="0 = aucun débours" value="${F('fo')}"></label>
