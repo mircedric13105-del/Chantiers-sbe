@@ -167,3 +167,8 @@ html:has(body.cm){scroll-padding-bottom:110px}body.cm main{padding-bottom:96px}b
 .mzbtn{display:block;width:100%;text-align:left;background:none;border:1px dashed var(--line,#ddd);border-radius:8px;padding:6px 8px;margin-top:4px;color:inherit;font:inherit;font-size:13px;cursor:pointer;opacity:.85}
 .mzbtn span{color:#b07d00;font-weight:600;white-space:nowrap}
 .mzbtn:hover{opacity:1;background:#fff7e0}
+.trv.trdone{border-left:4px solid var(--g,#2e7d32)}
+.trv .cph>div{position:relative}
+.trlab{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px}
+.trlab.ok{background:#2e7d32}
+.trbtn{width:100%;text-align:center}
