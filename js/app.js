@@ -47,7 +47,7 @@ async function initStore(){
  COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{clearTimeout(to);const m=new Map();
   snap.docs.forEach(d=>m.set(d.id??(d.ref&&d.ref.id),d.data()));
   for(const[k,v]of pend)if(k.startsWith(c+'/'))m.set(k.slice(c.length+1),v);
-  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';setTimeout(()=>{all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)});try{importDevis()}catch(e){console.error(e)}},1500);render()}}else schedule()},
+  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';setTimeout(()=>{all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)});try{importDevis()}catch(e){console.error(e)}all('affect').forEach(a=>{const d=get('dossiers',a.doss);if(d&&!a.lib){const x=mut('affect',a.id);x.lib=lyc(d.lyc).nom+' · '+(d.objet||'');put('affect',x)}});},1500);render()}}else schedule()},
  err=>{clearTimeout(to);syncErr=String(err&&err.message||err);if(mode==='wait'){mode='db';render()}else paintNav()}));
 }
 let rq=0,later=false;
@@ -318,8 +318,30 @@ function vEquipe(){const A=all('techs').sort((a,b)=>a.nom.localeCompare(b.nom)),
  </tbody></table><div class="note">Les sous-traitants apparaissent dans le planning (après vos techniciens), dans « Technicien en charge » et pour les points à lever, avec la mention ST. Leur coût se saisit dans le chiffrage FAPV, rubrique « Autres postes ».</div></div>`}
 
 /* ---------- Planning et plan de charge ---------- */
-function vPlanning(){return `<div class="head"><h1>Planning et charge</h1><div class="chips" style="margin:0">${[['semaine','Semaine'],['charge','Plan de charge 8 semaines']].map(([k,v])=>`<button class="chip ${ui.pv===k?'on':''}" data-pv="${k}">${v}</button>`).join('')}</div></div>
- ${ui.msg?`<div class="${ui.msg.startsWith('⚠')?'alert':'ok'}">${esc(ui.msg)}</div>`:''}${ui.pv==='charge'?vCharge():vSemaine()}`}
+const PSH=()=>db&&db.partage;let OTH={owner:null,nom:'',maps:null,err:''};
+function vPlanning(){const vo=ui.voir&&OTH.owner===ui.voir;
+ const head=`<div class="head"><h1>Planning et charge</h1>${PSH()?`<button class="btn" data-a="collegues">👥 Plannings des collègues</button>`:''}<div class="chips" style="margin:0">${[['semaine','Semaine'],['charge','Plan de charge 8 semaines']].map(([k,v])=>`<button class="chip ${ui.pv===k?'on':''}" data-pv="${k}">${v}</button>`).join('')}</div></div>`;
+ if(vo){const ban=`<div class="card voirban"><div><b>Planning de ${esc(OTH.nom||'mon collègue')}</b> <span class="mut">· lecture seule, pour vous organiser (prêt de techniciens…)</span></div><button class="btn sm pri" data-a="moiplan">‹ Revenir à mon planning</button></div>`;
+  if(OTH.err)return head+ban+`<div class="alert">${esc(OTH.err)}</div>`;
+  if(!OTH.maps)return head+ban+'<div class="card mut">Chargement du planning…</div>';
+  const K=['techs','affect','conges','dossiers'],sv={};K.forEach(c=>{sv[c]=D[c];D[c]=c==='dossiers'?new Map():OTH.maps[c]});const msg=ui.msg;ui.msg='';
+  let h;try{h=ui.pv==='charge'?vCharge():vSemaine()}finally{K.forEach(c=>D[c]=sv[c]);ui.msg=msg}
+  const k=h.indexOf('<div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0;flex:1">À programmer');if(k>0)h=h.slice(0,k)+'</div>';
+  h=h.replace(/data-(cell|unplan|edaff|edhest|pick|cg|cgx)=/g,'data-ro-$1=').replace(/ ✎</g,'<').replace(/<div class="grid g3" style="margin-bottom:16px"><div class="kpi"><div>Reste à programmer<\/div>.*?<\/div><\/div>(<div class="kpi"><div>Capacité libre[\s\S]*?<\/div><\/div>)<div class="kpi"[\s\S]*?<\/div><\/div><\/div>/,'<div class="grid g3" style="margin-bottom:16px">$1</div>');
+  return head+ban+`<div class="roplan">${h}</div>`}
+ return head+`${ui.msg?`<div class="${ui.msg.startsWith('⚠')?'alert':'ok'}">${esc(ui.msg)}</div>`:''}${ui.pv==='charge'?vCharge():vSemaine()}`}
+async function voirCollegue(owner,nom){OTH={owner,nom,maps:null,err:''};ui.voir=owner;render();
+ try{const m={};for(const c of ['techs','affect','conges'])m[c]=await PSH().lire(owner,c);if(OTH.owner===owner)OTH.maps=m}catch(e){OTH.err='Impossible de lire ce planning : '+((e&&e.message)||e)}render()}
+const shErr=e=>/partages|relation|schema cache|does not exist/i.test((e&&e.message)||'')?'Le partage n’est pas encore activé : lancez une fois le script « supabase-partage-planning.sql » dans Supabase (SQL Editor).':'Erreur : '+((e&&e.message)||e);
+async function collDlg(){const P=PSH();if(!P)return;dlg(`<h2>Plannings des collègues</h2><div id="shbox" class="mut">Chargement…</div>`,()=>{});
+ const box=()=>$('shbox');let R=[],M=[],err='';try{[R,M]=await Promise.all([P.recus(),P.mesPartages()])}catch(e){err=shErr(e)}
+ if(!box())return;if(err){box().innerHTML=`<div class="alert">${esc(err)}</div>`;return}
+ const me=P.moi(),nom=cfg().monNom||'';
+ box().className='';box().innerHTML=`<h3 style="margin:4px 0 8px">Voir le planning d’un collègue</h3>${R.length?R.map(x=>`<button class="btn big gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" data-voir="${esc(x.owner)}|${esc(x.nom||'Collègue')}">📅 ${esc(x.nom||'Collègue')}</button>`).join(''):'<div class="mut">Aucun collègue ne vous a encore partagé son planning. Demandez-lui de le faire depuis son propre logiciel, avec votre e-mail de connexion'+(me.email?` (<b>${esc(me.email)}</b>)`:'')+'.</div>'}
+ <h3 style="margin:18px 0 8px">Partager mon planning</h3><div class="mut" style="margin-bottom:8px">Le collègue verra, en lecture seule : vos techniciens, leurs jours d’intervention (lycée et objet) et leurs congés. Pas vos prix, ni vos dossiers, ni vos documents.</div>
+ ${M.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(x.email)}</span><button class="btn sm gh" data-shdel="${esc(x.email)}" style="color:var(--r)">Ne plus partager</button></div>`).join('')}
+ <div class="form2" style="margin-top:8px"><label>E-mail de connexion du collègue<input id="sh1" type="email" placeholder="prenom.nom@…"></label><label>Votre nom (ce qu’il verra)<input id="sh2" value="${esc(nom)}" placeholder="Ex. Cédric"></label></div>
+ <button class="btn pri" data-shadd style="margin-top:8px">Partager mon planning</button><div class="mut" id="shmsg"></div>`}
 function aProg(){return all('dossiers').filter(d=>d.etape>=3&&d.etape<=5&&inZf(dzone(d))).map(d=>({d,r:Math.max(0,hEst(d)-hPlan(d.id))})).filter(x=>x.r>0||!hEst(x.d)&&!all('affect').some(a=>a.doss===x.d.id))}
 function progGroups(todo){const by={};todo.forEach(x=>(by[x.d.lyc]=by[x.d.lyc]||[]).push(x));return Object.entries(by).map(([k,L])=>[lyc(k),L.sort((a,b)=>(a.d.etape-b.d.etape)||String(a.d.cree||'').localeCompare(String(b.d.cree||'')))]).sort((a,b)=>(a[0].nom||'').localeCompare(b[0].nom||'','fr')||(a[0].ville||'').localeCompare(b[0].ville||'','fr'))}
 const objCourt=(o,l)=>{o=String(o||'');const m=o.match(/^\s*lyc[ée]e\s+(.+?)\s+[-–]\s+(.+)$/i);return m?m[2]:o};
@@ -327,7 +349,7 @@ function vSemaine(){const m=monOf(ui.wk),days=[0,1,2,3,4].map(i=>iso(addD(m,i)))
  return `<div class="row" style="margin-bottom:12px"><button class="btn sm gh" data-wk="-1">‹ Préc.</button><b>Semaine ${weekNo(m)} · ${dcourt(days[0])} – ${dcourt(days[4])}</b><button class="btn sm gh" data-wk="1">Suiv. ›</button>${ui.wk?'<button class="btn sm gh" data-wk="0">Aujourd’hui</button>':''}</div>
  <div class="grid"><div class="plan"><div class="ph"></div>${days.map((d,i)=>`<div class="ph">${dfr(d)}${i===4?' (matin)':''}</div>`).join('')}
  ${T.map(t=>`<div class="ph" style="min-height:64px">${esc(t.nom)}${t.st?' <span class="tag">ST</span>':''}</div>`+days.map(d=>{const cg=all('conges').find(c=>c.tech===t.id&&c.date===d),it=all('affect').filter(p=>p.tech===t.id&&p.date===d),L=dayLoad(t,d);
-  return `<div class="cell ${ui.sel?'tgt':''}" data-cell="${t.id}|${d}">${cg?`<span class="blk ${cg.statut==='ok'?'b-cg':'b-cgw'}">${esc(cg.type||'Congé')}${cg.statut==='att'?` à valider <button class="btn sm gh" data-cg="${cg.id}">Valider</button> <button class="btn sm gh" data-cgx="${cg.id}">Refuser</button>`:''}</span>`:''}${it.map(p=>{const x=get('dossiers',p.doss);return `<span class="blk b-int">${x?esc(lyc(x.lyc).nom):'?'} · <button class="hbtn" data-edaff="${p.id}" title="Modifier les heures" aria-label="Modifier les heures">${fr(p.h,1)} h ✎</button> <button class="btn sm gh" style="min-height:24px;padding:0 6px" aria-label="Retirer" data-unplan="${p.id}">×</button></span>`}).join('')}${!cg&&it.length?`<div class="mut" style="font-size:11px;${L.h>L.cap?'color:var(--r);font-weight:700':''}">${fr(L.h,1)}/${fr(L.cap)} h</div>`:''}</div>`}).join('')).join('')}
+  return `<div class="cell ${ui.sel?'tgt':''}" data-cell="${t.id}|${d}">${cg?`<span class="blk ${cg.statut==='ok'?'b-cg':'b-cgw'}">${esc(cg.type||'Congé')}${cg.statut==='att'?` à valider <button class="btn sm gh" data-cg="${cg.id}">Valider</button> <button class="btn sm gh" data-cgx="${cg.id}">Refuser</button>`:''}</span>`:''}${it.map(p=>{const x=get('dossiers',p.doss);return `<span class="blk b-int" ${p.lib?`title="${esc(p.lib)}"`:''}>${x?esc(lyc(x.lyc).nom):esc((p.lib||'Chantier').split(' · ')[0])} · <button class="hbtn" data-edaff="${p.id}" title="Modifier les heures" aria-label="Modifier les heures">${fr(p.h,1)} h ✎</button> <button class="btn sm gh" style="min-height:24px;padding:0 6px" aria-label="Retirer" data-unplan="${p.id}">×</button></span>`}).join('')}${!cg&&it.length?`<div class="mut" style="font-size:11px;${L.h>L.cap?'color:var(--r);font-weight:700':''}">${fr(L.h,1)}/${fr(L.cap)} h</div>`:''}</div>`}).join('')).join('')}
  </div>
  <div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0;flex:1">À programmer${todo.length?` <span class="mut" style="font-weight:500;font-size:13px">(${todo.length})</span>`:''}</h2><span class="mut hm" style="font-size:12px">Glissez une fiche sur une case, ou cliquez-la puis cliquez la case.</span></div>
  <div class="tgrid">${progGroups(todo).map(([l,L])=>`<div class="tgrp"><div class="tgh"><b>${esc(l.nom)}</b><span class="mut">${esc(l.ville||'')}${l.zone?' · '+esc(zone(l.zone).nom):''}</span><span class="tgn">${L.length}</span></div>${L.map(({d,r})=>{const liv=(d.panier||[]).every(p=>p.st==='livre');return `<div class="todo ${ui.sel===d.id?'sel':''}" draggable="true" data-pick="${d.id}"><div class="tl"><b>${esc(objCourt(d.objet,l))}</b><button class="hbtn" data-edhest="${d.id}" title="Modifier les heures prévues">${hEst(d)?`${fr(r,1)} / ${fr(hEst(d))} h`:'heures'} ✎</button></div><div class="mut">${d.bc?'BC reçu':'BC attendu'} · ${liv?'matériel livré':'matériel en commande'}</div></div>`}).join('')}</div>`).join('')}</div>${todo.length?'':'<div class="mut">Rien à programmer.</div>'}
@@ -915,6 +937,12 @@ H('[data-a="deldos"]',()=>{const id=route().slice(8);dlg(`<h2>Supprimer ce dossi
 H('[data-backto]',el=>{const i=+el.dataset.backto,id=route().slice(8),d0=get('dossiers',id);dlg(`<h2>Revenir à l’étape « ${STEPS[i]} » ?</h2><div>Le dossier repasse de « ${STEPS[d0.etape]} » à « ${STEPS[i]} ». Les informations déjà saisies (devis, FAPV, planning, points) sont conservées.</div>`,()=>{const d=mut('dossiers',id);d.etape=i;if(i<2){all('taches').filter(t=>t.doss===id&&!t.done&&t.titre==='Devis à relancer').forEach(t=>del('taches',t.id));delete d.devisEnv}put('dossiers',d)},'Revenir')}),
 H('[data-a="refus"]',()=>{const id=route().slice(8);dlg(`<h2>Devis refusé</h2><div class="mut">Le dossier passe dans l’onglet « Refusés » et la relance est supprimée.</div><label>Motif (facultatif)<input id="rf1" placeholder="Ex. trop cher, travaux reportés, autre entreprise…"></label>`,()=>{const d=mut('dossiers',id);d.refus={quand:iso(TODAY),motif:$('rf1').value.trim()};all('taches').filter(t=>t.doss===id&&!t.done&&/^devis à (relancer|faire)$/i.test(t.titre)).forEach(t=>del('taches',t.id));put('dossiers',d);ui.dtab='refus'});setTimeout(()=>{const i=$('rf1');if(i)i.focus()},50)}),
 H('[data-a="unrefus"]',()=>{const d=mut('dossiers',route().slice(8));delete d.refus;if(d.etape===2&&d.devisEnv){const r=relanceDate(d.devisEnv);put('taches',{id:nid('k'),titre:'Devis à relancer',doss:d.id,type:'Devis',cree:r,des:r,ech:'',done:false})}put('dossiers',d);ui.dtab='envoye';render()}),
+H('[data-a="collegues"]',()=>collDlg()),
+H('[data-voir]',el=>{const [o,...n]=el.dataset.voir.split('|');$('dlg').close();voirCollegue(o,n.join('|'))}),
+H('[data-a="moiplan"]',()=>{ui.voir=null;OTH={owner:null,nom:'',maps:null,err:''};render()}),
+H('[data-shadd]',async()=>{const m=$('sh1').value.trim().toLowerCase(),n=$('sh2').value.trim(),me=PSH().moi();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){$('shmsg').textContent='E-mail invalide.';$('sh1').focus();return}if(!n){$('shmsg').textContent='Indiquez votre nom.';$('sh2').focus();return}if(me.email&&m===me.email.toLowerCase()){$('shmsg').textContent='C’est votre propre e-mail.';return}
+ $('shmsg').textContent='Enregistrement…';try{await PSH().ajouter(m,n);const c=get('cfg','main')?mut('cfg','main'):{...cfg()};c.monNom=n;put('cfg',c);collDlg()}catch(e){$('shmsg').textContent=shErr(e)}}),
+H('[data-shdel]',async el=>{try{await PSH().retirer(el.dataset.shdel);collDlg()}catch(e){alert(shErr(e))}}),
 H('[data-a="next"]',()=>{const d=mut('dossiers',route().slice(8));d.etape++;const T=(...a)=>addTask(...a);
  if(d.etape===1){ui.msg='Visite faite : tâche « Devis à faire » créée.';if(!all('taches').some(t=>t.doss===d.id&&!t.done&&t.titre==='Devis à faire'))T('Devis à faire',d.id,'Devis')}
  if(d.etape===2){devisEnvoye(d,true);ui.msg='Devis envoyé : la relance apparaîtra dans vos tâches le '+dfr(relanceDate(d.devisEnv))}
@@ -960,7 +988,7 @@ function place(did,tid,date){const t=tech(tid),d=get('dossiers',did);if(!t||!d)r
  if(L.cg){ui.msg=`⚠ ${t.nom} est en congé ce jour-là.`;render();return}
  const free=Math.max(0,L.cap-L.h),rest=hEst(d)?Math.max(0,hEst(d)-hPlan(did)):L.cap;
  const h=free>0?Math.min(free,rest||free):Math.min(4,rest||4);
- put('affect',{id:nid('a'),tech:tid,date,doss:did,h});
+ put('affect',{id:nid('a'),tech:tid,date,doss:did,h,lib:lyc(d.lyc).nom+' · '+(d.objet||'')});
  if(!d.tech||d.etape===3){const x=mut('dossiers',did);if(!x.tech)x.tech=tid;if(x.etape===3)x.etape=4;put('dossiers',x)}
  ui.msg=free<=0?`⚠ ${t.nom} est déjà plein le ${dfr(date)} : ${fr(h,1)} h ajoutées en dépassement.`:`${fr(h,1)} h posées pour ${t.nom}, ${dfr(date)}`;
  if(hEst(d)&&hPlan(did)>=hEst(d))ui.sel=null;render()}
