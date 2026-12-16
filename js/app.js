@@ -333,15 +333,18 @@ function vPlanning(){const vo=ui.voir&&OTH.owner===ui.voir;
 async function voirCollegue(owner,nom){OTH={owner,nom,maps:null,err:''};ui.voir=owner;render();
  try{const m={};for(const c of ['techs','affect','conges'])m[c]=await PSH().lire(owner,c);if(OTH.owner===owner)OTH.maps=m}catch(e){OTH.err='Impossible de lire ce planning : '+((e&&e.message)||e)}render()}
 const shErr=e=>/partages|relation|schema cache|does not exist/i.test((e&&e.message)||'')?'Le partage n’est pas encore activé : lancez une fois le script « supabase-partage-planning.sql » dans Supabase (SQL Editor).':'Erreur : '+((e&&e.message)||e);
-async function collDlg(){const P=PSH();if(!P)return;dlg(`<h2>Plannings des collègues</h2><div id="shbox" class="mut">Chargement…</div>`,()=>{});
+async function collDlg(){const P=PSH();if(!P)return;if(!$('dlg').open||!$('shbox'))dlg(`<h2>Plannings des collègues</h2><div id="shbox" class="mut">Chargement…</div>`,()=>{});
  const box=()=>$('shbox');let R=[],M=[],err='';try{[R,M]=await Promise.all([P.recus(),P.mesPartages()])}catch(e){err=shErr(e)}
  if(!box())return;if(err){box().innerHTML=`<div class="alert">${esc(err)}</div>`;return}
- const me=P.moi(),nom=cfg().monNom||'';
- box().className='';box().innerHTML=`<h3 style="margin:4px 0 8px">Voir le planning d’un collègue</h3>${R.length?R.map(x=>`<button class="btn big gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" data-voir="${esc(x.owner)}|${esc(x.nom||'Collègue')}">📅 ${esc(x.nom||'Collègue')}</button>`).join(''):'<div class="mut">Aucun collègue ne vous a encore partagé son planning. Demandez-lui de le faire depuis son propre logiciel, avec votre e-mail de connexion'+(me.email?` (<b>${esc(me.email)}</b>)`:'')+'.</div>'}
+ const me=P.moi(),c=cfg(),moi=c.monPrenom||'',pn=c.partNoms||{};
+ /* le nom affiché chez le collègue = mon prénom : on corrige les anciens partages */
+ if(moi)M.filter(x=>x.nom!==moi).forEach(x=>P.ajouter(x.email,moi).catch(()=>{}));
+ box().className='';box().innerHTML=`<div class="card" style="margin:0 0 14px;${moi?'':'border-left:5px solid var(--o);background:var(--o-l)'}"><label>Mon prénom <span class="mut" style="font-weight:400">(c’est ce que mes collègues verront)</span><input id="shme" value="${esc(moi)}" placeholder="Ex. Cédric"></label><button class="btn sm ${moi?'gh':'pri'}" data-shme style="margin-top:6px">Enregistrer mon prénom</button></div>
+ <h3 style="margin:4px 0 8px">Voir le planning d’un collègue</h3>${R.length?R.map(x=>`<button class="btn big gh" style="width:100%;justify-content:flex-start;margin-bottom:6px" data-voir="${esc(x.owner)}|${esc(x.nom||'Collègue')}">📅 Planning de ${esc(x.nom||'mon collègue')}</button>`).join(''):'<div class="mut">Aucun collègue ne vous a encore partagé son planning. Demandez-lui de le faire depuis son propre logiciel, avec votre e-mail de connexion'+(me.email?` (<b>${esc(me.email)}</b>)`:'')+'.</div>'}
  <h3 style="margin:18px 0 8px">Partager mon planning</h3><div class="mut" style="margin-bottom:8px">Le collègue verra, en lecture seule : vos techniciens, leurs jours d’intervention (lycée et objet) et leurs congés. Pas vos prix, ni vos dossiers, ni vos documents.</div>
- ${M.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(x.email)}</span><button class="btn sm gh" data-shdel="${esc(x.email)}" style="color:var(--r)">Ne plus partager</button></div>`).join('')}
- <div class="form2" style="margin-top:8px"><label>E-mail de connexion du collègue<input id="sh1" type="email" placeholder="prenom.nom@…"></label><label>Votre nom (ce qu’il verra)<input id="sh2" value="${esc(nom)}" placeholder="Ex. Cédric"></label></div>
- <button class="btn pri" data-shadd style="margin-top:8px">Partager mon planning</button><div class="mut" id="shmsg"></div>`}
+ ${M.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">Partagé avec <b>${esc(pn[x.email]||x.email)}</b>${pn[x.email]?` <span class="mut">(${esc(x.email)})</span>`:''}</span><button class="btn sm gh" data-shdel="${esc(x.email)}" style="color:var(--r)">Ne plus partager</button></div>`).join('')}
+ <div class="form2" style="margin-top:8px"><label>E-mail de connexion du collègue<input id="sh1" type="email" placeholder="prenom.nom@…"></label><label>Prénom du collègue<input id="sh2" placeholder="Ex. Patrice"></label></div>
+ <button class="btn pri" data-shadd style="margin-top:8px">Partager mon planning avec lui</button><div class="mut" id="shmsg"></div>`}
 function aProg(){return all('dossiers').filter(d=>d.etape>=3&&d.etape<=5&&inZf(dzone(d))).map(d=>({d,r:Math.max(0,hEst(d)-hPlan(d.id))})).filter(x=>x.r>0||!hEst(x.d)&&!all('affect').some(a=>a.doss===x.d.id))}
 function progGroups(todo){const by={};todo.forEach(x=>(by[x.d.lyc]=by[x.d.lyc]||[]).push(x));return Object.entries(by).map(([k,L])=>[lyc(k),L.sort((a,b)=>(a.d.etape-b.d.etape)||String(a.d.cree||'').localeCompare(String(b.d.cree||'')))]).sort((a,b)=>(a[0].nom||'').localeCompare(b[0].nom||'','fr')||(a[0].ville||'').localeCompare(b[0].ville||'','fr'))}
 const objCourt=(o,l)=>{o=String(o||'');const m=o.match(/^\s*lyc[ée]e\s+(.+?)\s+[-–]\s+(.+)$/i);return m?m[2]:o};
@@ -940,8 +943,11 @@ H('[data-a="unrefus"]',()=>{const d=mut('dossiers',route().slice(8));delete d.re
 H('[data-a="collegues"]',()=>collDlg()),
 H('[data-voir]',el=>{const [o,...n]=el.dataset.voir.split('|');$('dlg').close();voirCollegue(o,n.join('|'))}),
 H('[data-a="moiplan"]',()=>{ui.voir=null;OTH={owner:null,nom:'',maps:null,err:''};render()}),
-H('[data-shadd]',async()=>{const m=$('sh1').value.trim().toLowerCase(),n=$('sh2').value.trim(),me=PSH().moi();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){$('shmsg').textContent='E-mail invalide.';$('sh1').focus();return}if(!n){$('shmsg').textContent='Indiquez votre nom.';$('sh2').focus();return}if(me.email&&m===me.email.toLowerCase()){$('shmsg').textContent='C’est votre propre e-mail.';return}
- $('shmsg').textContent='Enregistrement…';try{await PSH().ajouter(m,n);const c=get('cfg','main')?mut('cfg','main'):{...cfg()};c.monNom=n;put('cfg',c);collDlg()}catch(e){$('shmsg').textContent=shErr(e)}}),
+H('[data-shme]',async()=>{const n=$('shme').value.trim();if(!n){$('shme').focus();return}const c=get('cfg','main')?mut('cfg','main'):{...cfg()};c.monPrenom=n;put('cfg',c);collDlg()}),
+H('[data-shadd]',async()=>{const m=$('sh1').value.trim().toLowerCase(),n=$('sh2').value.trim(),me=PSH().moi(),moi=cfg().monPrenom;
+ if(!moi){$('shmsg').textContent='Enregistrez d’abord votre prénom (en haut).';$('shme').focus();return}
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){$('shmsg').textContent='E-mail invalide.';$('sh1').focus();return}if(me.email&&m===me.email.toLowerCase()){$('shmsg').textContent='C’est votre propre e-mail.';return}
+ $('shmsg').textContent='Enregistrement…';try{await PSH().ajouter(m,moi);const c=get('cfg','main')?mut('cfg','main'):{...cfg()};c.partNoms={...(c.partNoms||{}),[m]:n||m};put('cfg',c);collDlg()}catch(e){$('shmsg').textContent=shErr(e)}}),
 H('[data-shdel]',async el=>{try{await PSH().retirer(el.dataset.shdel);collDlg()}catch(e){alert(shErr(e))}}),
 H('[data-a="next"]',()=>{const d=mut('dossiers',route().slice(8));d.etape++;const T=(...a)=>addTask(...a);
  if(d.etape===1){ui.msg='Visite faite : tâche « Devis à faire » créée.';if(!all('taches').some(t=>t.doss===d.id&&!t.done&&t.titre==='Devis à faire'))T('Devis à faire',d.id,'Devis')}
