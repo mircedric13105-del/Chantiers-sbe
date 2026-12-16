@@ -47,7 +47,7 @@ async function initStore(){
  COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{clearTimeout(to);const m=new Map();
   snap.docs.forEach(d=>m.set(d.id??(d.ref&&d.ref.id),d.data()));
   for(const[k,v]of pend)if(k.startsWith(c+'/'))m.set(k.slice(c.length+1),v);
-  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';if(!D.lycees.size&&!D.zones.size)for(const[c2,o]of Object.entries(DEPART))for(const[k,v]of Object.entries(o))put(c2,{id:k,...v});setTimeout(()=>{all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)});try{importDevis()}catch(e){console.error(e)}},1500);render()}}else schedule()},
+  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';setTimeout(()=>{all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)});try{importDevis()}catch(e){console.error(e)}},1500);render()}}else schedule()},
  err=>{clearTimeout(to);syncErr=String(err&&err.message||err);if(mode==='wait'){mode='db';render()}else paintNav()}));
 }
 let rq=0,later=false;

@@ -11,13 +11,14 @@
  const ck=r=>{if(r&&r.error)throw r.error;return r};
 
  /* ---- données ---- */
- const maps={},subs={};let chan=null,joined=false;
+ const maps={},subs={};let chan=null,joined=false,uid=null;
  const emit=c=>{const docs=[...maps[c].entries()].map(([id,v])=>({id,data:()=>v}));(subs[c]||[]).forEach(s=>s.cb({docs}))};
  async function load(c){const m=new Map();for(let i=0;;i+=1000){const r=ck(await sb.from('docs').select('id,data').eq('coll',c).range(i,i+999));r.data.forEach(x=>m.set(x.id,x.data));if(r.data.length<1000)break}maps[c]=m;emit(c)}
  const reloadAll=()=>Object.keys(subs).forEach(c=>load(c).catch(e=>subs[c].forEach(s=>s.err&&s.err(e))));
  function ensureChan(){if(chan)return;
   chan=sb.channel('docs-sbe').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
    const row=p.eventType==='DELETE'?p.old:p.new,c=row&&row.coll;if(!c||!maps[c])return;
+   if(row.owner&&uid&&row.owner!==uid)return; /* données d'un autre compte */
    if(p.eventType==='DELETE')maps[c].delete(row.id);else maps[c].set(row.id,row.data);emit(c)})
   .subscribe(st=>{if(st==='SUBSCRIBED'){if(joined)reloadAll();joined=true}});
   /* téléphone mis en veille : on recharge au retour pour ne rien rater */
@@ -46,11 +47,11 @@
  document.addEventListener('click',e=>{if(e.target.closest('[data-sblogout]'))sb.auth.signOut().finally(()=>location.reload())});
  const box=document.getElementById('login');
  sb.auth.getSession().then(({data})=>{
-  if(data&&data.session){startApp();return}
+  if(data&&data.session){uid=data.session.user&&data.session.user.id;startApp();return}
   box.hidden=false;const f=box.querySelector('form'),msg=box.querySelector('.lmsg');
   f.addEventListener('submit',async e=>{e.preventDefault();msg.textContent='Connexion…';
    const r=await sb.auth.signInWithPassword({email:f.email.value.trim(),password:f.pass.value});
    if(r.error){msg.textContent=/invalid/i.test(r.error.message)?'E-mail ou mot de passe incorrect.':'Connexion impossible : '+r.error.message;return}
-   box.remove();startApp()});
+   uid=r.data&&r.data.user&&r.data.user.id;box.remove();startApp()});
  });
 })();
