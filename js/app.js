@@ -50,7 +50,7 @@ async function initStore(){
   snap.docs.forEach(d=>m.set(d.id??(d.ref&&d.ref.id),d.data()));
   for(const[k,v]of pend)if(k.startsWith(c+'/'))m.set(k.slice(c.length+1),v);
   if(c==='constats'&&mode==='db')try{trWatch(D[c],m)}catch(e){console.error(e)}
-  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';setTimeout(()=>{all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)});try{importDevis()}catch(e){console.error(e)}all('affect').forEach(a=>{const d=get('dossiers',a.doss);if(d&&!a.lib){const x=mut('affect',a.id);x.lib=lyc(d.lyc).nom+' · '+(d.objet||'');put('affect',x)}});},1500);render()}}else schedule()},
+  D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';setTimeout(()=>{all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(cmdPend))cmdTask(d.id,true)});try{importDevis()}catch(e){console.error(e)}all('affect').forEach(a=>{const d=get('dossiers',a.doss);if(d&&!a.lib){const x=mut('affect',a.id);x.lib=lyc(d.lyc).nom+' · '+(d.objet||'');put('affect',x)}});},1500);render()}}else schedule()},
  err=>{clearTimeout(to);syncErr=String(err&&err.message||err);if(mode==='wait'){mode='db';render()}else paintNav()}));
 }
 let rq=0,later=false;
@@ -96,9 +96,12 @@ const ageTxt=t=>{const a=Math.round((TODAY-pd(t.cree))/864e5);return a<=0?'aujou
 function cmdTask(did,fait){const T=all('taches').filter(t=>t.doss===did&&/^commande à passer/i.test(t.titre));
  if(fait)T.filter(t=>!t.done).forEach(t=>{const x=mut('taches',t.id);x.done=true;x.fait=iso(TODAY);put('taches',x)});
  else if(!T.some(t=>!t.done)){const k=T.find(t=>t.done);if(k){const x=mut('taches',k.id);x.done=false;put('taches',x)}else addTask('Commande à passer',did,'Commande')}}
-const cmdMaj=d=>{const P=d.panier||[];if(!P.length)return;cmdTask(d.id,!P.some(p=>p.st==='afaire'))};
+const cmdPend=p=>p.st==='afaire'||p.st==='partiel';
+const cmdMaj=d=>{const P=d.panier||[];if(!P.length)return;cmdTask(d.id,!P.some(cmdPend))};
 const addTask=(titre,doss,type,ech)=>put('taches',{id:nid('k'),titre,doss:doss||'',type:type||'Divers',cree:iso(TODAY),ech:ech||'',done:false});
-const stPill=s=>`<span class="pill ${s==='livre'?'p-g':s==='commande'?'p-b':'p-o'}">${{afaire:'À commander',commande:'Commandé',livre:'Livré'}[s]||''}</span>`;
+const STC={afaire:'À commander',partiel:'Partiellement commandé',commande:'Commandé',livre:'Livré'};
+const stPill=s=>`<span class="pill ${s==='livre'?'p-g':s==='commande'?'p-b':s==='partiel'?'p-r':'p-o'}">${STC[s]||''}</span>`;
+const resteHtml=p=>p.st==='partiel'&&p.reste?`<div class="reste">Reste à commander : ${esc(p.reste).replace(/\n/g,'<br>')}</div>`:'';
 function dayLoad(t,date){const cg=all('conges').find(c=>c.tech===t.id&&c.date===date&&c.statut==='ok');const cap=capDay(date,t);
  return {cap,cg:!!cg,h:cg?cap:all('affect').filter(a=>a.tech===t.id&&a.date===date).reduce((s,a)=>s+(a.h||0),0)}}
 
@@ -118,7 +121,7 @@ function syncHtml(){return mode==='db'?(syncErr?`<div class="sync err"><i></i>${
 function paintNav(){const r=route(),base=r.startsWith('dossier-')||r.startsWith('imprimer-')?'dossiers':r;
  document.body.classList.toggle('cm',cdtMob());
  if(me&&me.role==='tech'||cdtMob()){$('nav').innerHTML=`<a class="logo" href="#taches"><img src="${LOGO}" alt="spie batignolles"><span>/énergie</span></a>${syncHtml()}`;return}
- const nU=all('taches').filter(t=>tVis(t)&&urg(t)==='r').length,nD=all('dossiers').filter(d=>d.etape===0&&mine(dzone(d))).length,nC=all('dossiers').reduce((a,d)=>a+(d.panier||[]).filter(p=>p.st==='afaire').length,0);
+ const nU=all('taches').filter(t=>tVis(t)&&urg(t)==='r').length,nD=all('dossiers').filter(d=>d.etape===0&&mine(dzone(d))).length,nC=all('dossiers').reduce((a,d)=>a+(d.panier||[]).filter(cmdPend).length,0);
  const nV=all('dossiers').filter(d=>mine(dzone(d))).reduce((a,d)=>a+trCount(d.id).a,0);const badge={taches:nU,dossiers:nD+nV,commandes:nC};
  $('nav').innerHTML=`<a class="logo" href="#taches"><img src="${LOGO}" alt="spie batignolles"><span>/énergie</span></a>${syncHtml()}`+Object.entries(ROUTES).map(([k,v])=>`<a href="#${k}" class="${base===k?'on':''}">${v}${badge[k]?`<b>${badge[k]}</b>`:''}</a>`).join('')+
  `<div class="who"><b>Conducteur de travaux</b><button class="mzbtn" data-a="meszones" title="Choisir mes zones">${(cfg().mesZones||[]).length?(cfg().mesZones.map(z=>esc(zone(z).nom)).join(' · ')):'Toutes les zones'} <span>✎ choisir</span></button><button class="btn sm gh" style="margin-top:10px;width:100%" data-a="whoami">Changer d’utilisateur</button><button class="btn sm gh" style="margin-top:6px;width:100%" data-mobmode="1">Version téléphone</button>${LOGOUT()}</div>`}
@@ -238,7 +241,7 @@ function vDossiers(){const fl=ui.lf?lyc(ui.lf):null,tab=ui.dtab||'afaire',T=DTAB
  const objC=['Objet',30,(d,l)=>`<b>${esc(objCourt(d.objet,l))}</b>${d.devis?`<div class="mut">${esc(d.devis)}</div>`:''}`];
  COLS.refus=[objC,['Envoyé le',12,d=>d.devisEnv?dcourt(d.devisEnv):'—'],['Refusé le',12,d=>d.refus&&d.refus.quand?dcourt(d.refus.quand):'—'],['Motif',24,d=>d.refus&&d.refus.motif?esc(d.refus.motif):'<span class="mut">—</span>'],['Montant HT',12,d=>d.fapv&&d.fapv.pv?eur(d.fapv.pv):'—','n'],['',10,ouv,'']];
  const affD=d=>all('affect').filter(a=>a.doss===d.id).map(a=>a.date).sort();
- COLS.aprog=[objC,['Étape',14,pill],['BC / matériel',20,d=>{const P=d.panier||[],liv=P.length&&P.every(p=>p.st==='livre'),af=P.some(p=>p.st==='afaire');return `${d.bc?'BC reçu':'<span class="mut">BC attendu</span>'}<div class="mut">${!P.length?'—':liv?'matériel livré':af?'à commander':'commandé'}</div>`}],['Reste à planifier',14,d=>hEst(d)?fr(Math.max(0,hEst(d)-hPlan(d.id)),1)+' / '+fr(hEst(d))+' h':'—','n'],['Devis HT',12,d=>d.fapv&&d.fapv.pv?eur(d.fapv.pv):'—','n'],['',10,ouv,'']];
+ COLS.aprog=[objC,['Étape',14,pill],['BC / matériel',20,d=>{const P=d.panier||[],liv=P.length&&P.every(p=>p.st==='livre'),af=P.some(p=>p.st==='afaire'),pa=P.some(p=>p.st==='partiel');return `${d.bc?'BC reçu':'<span class="mut">BC attendu</span>'}<div class="mut">${!P.length?'—':liv?'matériel livré':af?'à commander':pa?'<b style="color:var(--r)">partiellement commandé</b>':'commandé'}</div>`}],['Reste à planifier',14,d=>hEst(d)?fr(Math.max(0,hEst(d)-hPlan(d.id)),1)+' / '+fr(hEst(d))+' h':'—','n'],['Devis HT',12,d=>d.fapv&&d.fapv.pv?eur(d.fapv.pv):'—','n'],['',10,ouv,'']];
  COLS.encours=[objC,['Technicien',18,d=>{const t=tech(d.tech);return t?esc(tnom(t)):'<span class="mut">—</span>'}],['Dates prévues',18,d=>{const A=affD(d);return A.length?dcourt(A[0])+(A.length>1?' → '+dcourt(A[A.length-1]):''):'—'}],['Heures',12,d=>hEst(d)?fr(hPlan(d.id))+' / '+fr(hEst(d))+' h':'—','n'],['Devis HT',12,d=>d.fapv&&d.fapv.pv?eur(d.fapv.pv):'—','n'],['',10,ouv,'']];
  COLS.fini=[objC,['Étape',16,pill],['Technicien',18,d=>{const t=tech(d.tech);return t?esc(tnom(t)):'<span class="mut">—</span>'}],['PV de réception',16,d=>d.pv?`<span class="pill p-g">Signé</span>${d.pv.quand?`<div class="mut">${esc(d.pv.quand)}</div>`:''}`:'<span class="pill p-o">PV à faire</span>'],['Devis HT',10,d=>d.fapv&&d.fapv.pv?eur(d.fapv.pv):'—','n'],['',10,ouv,'']];const C=COLS[tab]||COLS.afaire;
  const groups=progGroups(L.map(d=>({d})));
@@ -297,7 +300,7 @@ function vDossier(id){const d=get('dossiers',id);if(!d)return '<p>Dossier introu
  ${d.etape<3&&!d.tech?'':`<div class="card"><h2>Technicien en charge</h2>${d.tech||d.etape>=3?`<select id="techsel" aria-label="Technicien en charge"><option value="">— Pas encore programmé —</option>${techs().map(t=>`<option value="${t.id}" ${d.tech===t.id?'selected':''}>${esc(tnom(t))}</option>`).join('')}</select>`:''}
   <div class="note">${d.tech?'Attribué au planning. Il voit le dossier (sans les prix) et ses interventions dans son appli téléphone.':'S’attribue dans <a href="#planning">Planning et charge</a> : glissez ce chantier « À programmer » sur un technicien.'}</div></div>`}
  <div class="card"><h2>Site</h2><b>${esc(l.nom)}</b><div class="mut">${esc(l.ville)} · ${esc(zone(l.zone).nom)}</div>${l.contact?`<div style="margin-top:6px">${esc(l.contact)}</div>`:''}<div class="note">Contacts et consignes repris de la fiche lycée.</div></div>
- ${pan.length?`<div class="card"><h2>Panier de commande</h2>${pan.map(p=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(p.art)} × ${esc(p.qte)}</span>${stPill(p.st)}</div>`).join('')}<a class="btn sm gh" style="margin-top:10px" href="#commandes">Voir les commandes</a></div>`:''}
+ ${pan.length?`<div class="card"><h2>Panier de commande</h2>${pan.map(p=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(p.art)} × ${esc(p.qte)}</span>${stPill(p.st)}</div>${resteHtml(p)}`).join('')}<a class="btn sm gh" style="margin-top:10px" href="#commandes">Voir les commandes</a></div>`:''}
  <button class="btn gh" data-a="deldos" style="color:var(--r);border-color:var(--r-l)">Supprimer ce dossier</button>
  </div></div>`}`}
 /* chiffrage sous-traitance (lignes ST de la FAPV) */
@@ -396,14 +399,14 @@ function vCharge(){const T=techs(),W=[...Array(8)].map((_,i)=>monOf(ui.wk+i));
 
 /* ---------- Commandes ---------- */
 function vCommandes(){const L=all('dossiers').filter(d=>(d.panier||[]).length&&d.etape<7&&inZf(dzone(d)));
- const c={afaire:0,commande:0,livre:0};L.forEach(d=>d.panier.forEach(p=>c[p.st]=(c[p.st]||0)+1));
+ const c={afaire:0,partiel:0,commande:0,livre:0};L.forEach(d=>d.panier.forEach(p=>c[p.st]=(c[p.st]||0)+1));
  return `<div class="head"><h1>Commandes à faire</h1></div><div class="chips">${zoneChips()}</div>
- <div class="grid g3" style="margin-bottom:16px"><div class="kpi" style="background:var(--o-l);color:var(--o)"><div>À commander</div><div>${c.afaire}</div></div><div class="kpi" style="background:var(--b-l);color:var(--b)"><div>Commandé</div><div>${c.commande}</div></div><div class="kpi" style="background:var(--g-l);color:var(--g)"><div>Livré</div><div>${c.livre}</div></div></div>
+ <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px"><div class="kpi" style="background:var(--o-l);color:var(--o)"><div>À commander</div><div>${c.afaire}</div></div><div class="kpi" style="background:var(--r-l);color:var(--r)"><div>Partiellement commandé</div><div>${c.partiel}</div></div><div class="kpi" style="background:var(--b-l);color:var(--b)"><div>Commandé</div><div>${c.commande}</div></div><div class="kpi" style="background:var(--g-l);color:var(--g)"><div>Livré</div><div>${c.livre}</div></div></div>
  ${L.map(d=>{const l=lyc(d.lyc);return `<div class="card" style="margin-bottom:16px"><div class="row" style="margin-bottom:8px"><div style="flex:1"><h2 style="margin:0">${esc(l.nom)} · ${esc(l.ville)}</h2><div class="mut">${esc(zone(l.zone).nom)} · ${esc(d.objet)}</div></div>
  <button class="btn sm gh" data-allcmd="${d.id}">Tout marquer commandé</button><a class="btn sm gh" href="#dossier-${d.id}">Ouvrir le dossier</a></div>
  <table class="stack"><thead><tr><th>Article</th><th>Référence</th><th class="n">Qté</th><th>Fournisseur</th><th>Statut</th></tr></thead><tbody>
- ${d.panier.map((p,i)=>`<tr><td>${esc(p.art)}</td><td>${esc(p.ref)}</td><td class="n">${esc(p.qte)}</td><td>${esc(p.four)}</td><td><button class="btn sm gh" data-cyc="${d.id}:${i}" title="Changer le statut">${stPill(p.st)}</button></td></tr>`).join('')}</tbody></table></div>`}).join('')||'<div class="card empty">Aucun panier en cours.</div>'}
- <div class="note">Les lignes arrivent quand un devis passe en « accepté ». Cliquez un statut pour le faire avancer.</div>`}
+ ${d.panier.map((p,i)=>`<tr><td>${esc(p.art)}</td><td>${esc(p.ref)}</td><td class="n">${esc(p.qte)}</td><td>${esc(p.four)}</td><td><button class="btn sm gh" data-cyc="${d.id}:${i}" title="Changer le statut">${stPill(p.st)} ✎</button>${resteHtml(p)}</td></tr>`).join('')}</tbody></table></div>`}).join('')||'<div class="card empty">Aucun panier en cours.</div>'}
+ <div class="note">Les lignes arrivent quand un devis passe en « accepté ». Cliquez un statut pour le changer : à commander, partiellement commandé (avec ce qui reste à commander), commandé ou livré.</div>`}
 
 /* ---------- Appli téléphone (technicien) ---------- */
 function vPhone(frame){const T=techs();const tid=me&&me.role==='tech'?me.tech:(ui.phoneTech||(T[0]&&T[0].id));const t=tech(tid);
@@ -624,8 +627,14 @@ async function uploadDocs(did,files,msgEl,ty){const L=[...files];let n=0,err='';
  for(const f of L){if(msgEl)msgEl.textContent=`Envoi ${++n}/${L.length} : ${f.name}…`;
   try{const s=await storeFile(f);put('docs',{id:nid('doc'),doss:did,nom:f.name,type:ty||guessType(f),src:s.src,tmp:!!s.tmp,mime:f.type||(/\.pdf$/i.test(f.name)?'application/pdf':''),size:f.size,cree:nowTxt(),par:quiSuis()})}
   catch(e){err=(e&&e.message)||String(e)}}
- if(ty==='Bon de commande fournisseur'&&!err&&L.length){const d=mut('dossiers',did);if(d){(d.panier||[]).forEach(p=>{if(p.st==='afaire')p.st='commande'});put('dossiers',d);cmdTask(did,true)}}
- if(msgEl)msgEl.textContent=err?'Échec : '+err:`${L.length} document(s) ajouté(s).${ty==='Bon de commande fournisseur'&&!err?' Commande notée comme passée : la tâche « Commande à passer » est cochée.':''}`;render()}
+ const bc=ty==='Bon de commande fournisseur'&&!err&&L.length;
+ if(msgEl)msgEl.textContent=err?'Échec : '+err:`${L.length} document(s) ajouté(s).`;render();
+ if(bc){const d0=get('dossiers',did);if(!d0||!(d0.panier||[]).some(cmdPend))return;const r0=(d0.panier.find(p=>p.st==='partiel')||{}).reste||'';
+  dlg(`<h2>Ce bon de commande couvre…</h2><label style="display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px"><input type="radio" name="bcp" value="tout" checked style="width:20px;min-height:20px">Toute la commande</label><label style="display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px"><input type="radio" name="bcp" value="partiel" style="width:20px;min-height:20px">Une partie seulement (partiellement commandé)</label><label id="bcpr" style="display:none">Ce qui reste à commander<textarea id="bcpx" placeholder="Ex. 2 blocs BAES, coffret, chemin de câble…">${esc(r0)}</textarea></label>`,
+  ()=>{const v=document.querySelector('input[name=bcp]:checked').value,r=$('bcpx').value.trim();if(v==='partiel'&&!r){$('bcpx').focus();return false}
+   const d=mut('dossiers',did);d.panier.forEach(p=>{if(cmdPend(p)){if(v==='tout'){p.st='commande';delete p.reste}else{p.st='partiel';p.reste=r}}});put('dossiers',d);cmdMaj(d);
+   const m=$('bcmsg');if(m)m.textContent=v==='tout'?'Commande notée comme passée : la tâche « Commande à passer » est cochée.':'Commande notée « partiellement commandé » : la tâche « Commande à passer » reste ouverte.'});
+  document.querySelectorAll('input[name=bcp]').forEach(x=>x.onchange=()=>{const on=document.querySelector('input[name=bcp]:checked').value==='partiel';$('bcpr').style.display=on?'':'none';if(on)$('bcpx').focus()})}}
 
 /* ---- rendu PDF (pdf.js livré avec l'appli) ---- */
 const pdfCache=new Map(),pageCache=new Map();
@@ -1039,8 +1048,12 @@ H('[data-a="next"]',()=>{const d=mut('dossiers',route().slice(8));d.etape++;cons
  if(d.etape===7){ui.msg='PV signé : dossier clos.';all('taches').filter(t=>t.doss===d.id&&!t.done).forEach(t=>put('taches',{...structuredClone(t),done:true}))}
  put('dossiers',d);render()}),
 H('[data-a="printdos"]',()=>go('imprimer-'+route().slice(8))),
-H('[data-cyc]',el=>{const[id,i]=el.dataset.cyc.split(':');const d=mut('dossiers',id);const p=d.panier[+i];p.st={afaire:'commande',commande:'livre',livre:'afaire'}[p.st];put('dossiers',d);cmdMaj(d);render()}),
-H('[data-allcmd]',el=>{const d=mut('dossiers',el.dataset.allcmd);d.panier.forEach(p=>{if(p.st==='afaire')p.st='commande'});put('dossiers',d);cmdTask(d.id,true);render()}),
+H('[data-cyc]',el=>{const[id,i]=el.dataset.cyc.split(':');const d0=get('dossiers',id),p0=d0&&d0.panier[+i];if(!p0)return;
+ dlg(`<h2>Statut de la commande</h2><div class="mut" style="margin-bottom:8px">${esc(p0.art)}${p0.four?' · '+esc(p0.four):''}</div>${Object.entries(STC).map(([k,v])=>`<label style="display:flex;gap:10px;align-items:center;font-weight:500;min-height:40px"><input type="radio" name="cst" value="${k}" ${p0.st===k?'checked':''} style="width:20px;min-height:20px">${v}</label>`).join('')}<label id="cstr" style="${p0.st==='partiel'?'':'display:none'}">Ce qui reste à commander<textarea id="cstx" placeholder="Ex. 2 blocs BAES, 50 m de câble 3G2,5, coffret…">${esc(p0.reste||'')}</textarea></label>`,
+ ()=>{const st=(document.querySelector('input[name=cst]:checked')||{}).value||p0.st,r=$('cstx').value.trim();if(st==='partiel'&&!r){$('cstx').focus();return false}
+  const d=mut('dossiers',id),p=d.panier[+i];p.st=st;if(st==='partiel')p.reste=r;else delete p.reste;put('dossiers',d);cmdMaj(d)});
+ document.querySelectorAll('input[name=cst]').forEach(x=>x.onchange=()=>{const on=document.querySelector('input[name=cst]:checked').value==='partiel';$('cstr').style.display=on?'':'none';if(on)$('cstx').focus()})}),
+H('[data-allcmd]',el=>{const d=mut('dossiers',el.dataset.allcmd);d.panier.forEach(p=>{if(cmdPend(p)){p.st='commande';delete p.reste}});put('dossiers',d);cmdTask(d.id,true);render()}),
 H('[data-cg]',el=>{const c=mut('conges',el.dataset.cg);c.statut='ok';put('conges',c);all('affect').filter(a=>a.tech===c.tech&&a.date===c.date).forEach(a=>del('affect',a.id));ui.msg='Congé validé : la journée est bloquée.';render()}),
 H('[data-cgx]',el=>{del('conges',el.dataset.cgx);ui.msg='Congé refusé.';render()}),
 H('[data-edaff]',el=>{const a=get('affect',el.dataset.edaff);if(!a)return;const x=get('dossiers',a.doss),t=tech(a.tech);
