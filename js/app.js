@@ -194,6 +194,20 @@ function importAFaire(){const c=cfg();if((c.imports||[]).includes('chrono2026b')
 function fixImports(){const c=cfg();if((c.imports||[]).includes('fix1310'))return;const d=get('dossiers','imp2026F1310'),sr=impLyc('alpilles|saint-remy'),mi=impLyc('alpilles|miramas');
  if(d&&sr&&mi&&d.lyc===mi.id){const x=mut('dossiers',d.id);x.lyc=sr.id;put('dossiers',x)}
  const y=get('cfg','main')?mut('cfg','main'):{...c};y.imports=[...(y.imports||[]),'fix1310'];put('cfg',y)}
+/* import proposé (pas automatique) : dossiers à chiffrer Région Ouest C, pour le compte du collègue */
+const IMP_OC=[['2026F-0695','','hessel','Levée de réserves'],['2026F-0696','','hessel','Luminaires gymnases'],['2026F-1193','Région Ouest C','fabre','Pose de brasseurs d’air'],['2026F-1200','Région Ouest C','vincensini','Levée des réserves foudre'],['2026F-1210','Région Ouest C','montesquieu','Ajout caméra et contrôle d’accès'],['2026F-1400','Région Ouest C','ricarde','Levée de réserves 2026'],['2026F-1460','Région Ouest C','','Diagnostic coffret de relayage']];
+const OC_LYC={hessel:['Stéphane Hessel','Vaison-la-Romaine'],fabre:['Jean-Henri Fabre','Carpentras'],vincensini:['Paul Vincensini','Vedène'],montesquieu:['Régional Montesquieu','Sorgues'],ricarde:['La Ricarde','L\'Isle-sur-la-Sorgue'],'':['Lycée à préciser','']};
+const ocAfaire=()=>!(cfg().imports||[]).includes('chronoOC')&&IMP_OC.some(([n])=>!all('dossiers').some(d=>normTxt(d.devis)===normTxt(n)));
+function ocFlag(){const x=get('cfg','main')?mut('cfg','main'):{...cfg()};x.imports=[...(x.imports||[]),'chronoOC'];put('cfg',x)}
+function importOC(){let z=zones().find(z=>/ouest c|\b82\b/.test(normTxt(z.nom)));
+ if(!z){z={id:nid('z'),nom:'Ouest C (82)',ordre:zones().length+1};put('zones',z);const c=cfg();if((c.mesZones||[]).length){const x=get('cfg','main')?mut('cfg','main'):{...c};x.mesZones=[...x.mesZones,z.id];put('cfg',x)}}
+ const td=iso(TODAY);let n=0;
+ for(const [num,marche,key,obj] of IMP_OC){if(all('dossiers').some(d=>normTxt(d.devis)===normTxt(num)))continue;
+  const [nom,ville]=OC_LYC[key];let l=all('lycees').find(x=>key?normTxt(x.nom).includes(key):normTxt(x.nom)===normTxt(nom));
+  if(!l){l={id:nid('l'),nom,ville,zone:z.id,contact:'',consignes:''};put('lycees',l)}
+  const id='imp'+num.replace(/\W/g,'');put('dossiers',{id,etape:1,devis:num,cree:td,recu:td,lyc:l.id,objet:obj,demandeur:marche,tech:'',fapv:null,bc:null,panier:[],autoc:[],pv:null,visite:'',ech:'',hEst:0,importe:true});
+  put('taches',{id:'k'+id,titre:'Devis à faire',doss:id,type:'Devis',cree:td,ech:'',done:false});n++}
+ ocFlag();ui.dtab='afaire';ui.msg=n+' dossier(s) à chiffrer importé(s).';render()}
 function importDevis(){importAFaire();fixImports();const c=cfg();if((c.imports||[]).includes('chrono2026a'))return;
  const L=all('lycees');let n=0;
  for(const [num,date,cli,marche,key,obj,mt] of IMP_DEVIS){const id='imp'+num.replace(/\W/g,'');
@@ -221,6 +235,7 @@ function vDossiers(){const fl=ui.lf?lyc(ui.lf):null,tab=ui.dtab||'afaire',T=DTAB
  const groups=progGroups(L.map(d=>({d})));
  const tot=tab==='envoye'?L.reduce((a,d)=>a+(d.fapv&&d.fapv.pv||0),0):0;
  return `<div class="head"><h1>Dossiers${fl?' – '+esc(fl.nom):''}</h1>${fl?'<button class="btn gh" data-a="clearlf">Tous les dossiers</button>':''}<button class="btn" data-a="mail">Coller un mail</button><button class="btn pri" data-a="newdos">+ Nouvelle demande</button></div>
+ ${ocAfaire()?`<div class="card voirban" style="border-left-color:var(--sbe);background:#fff8e0"><div><b>📥 7 dossiers à chiffrer – Région Ouest C</b> <span class="mut">(chrono devis : Hessel, Fabre, Vincensini, Montesquieu, La Ricarde…). À importer seulement dans le compte qui gère ces lycées.</span></div><div class="row" style="gap:6px"><button class="btn sm gh" data-a="ocnon">Pas pour ce compte</button><button class="btn sm pri" data-a="ocoui">Importer dans ce compte</button></div></div>`:''}
  <div class="dtabs" role="tablist">${DTABS.map(([k,lb,f])=>`<button role="tab" aria-selected="${k===tab}" class="dtab ${k===tab?'on':''}" data-dtab="${k}">${lb} <span class="dtn">${L0.filter(f).length}</span></button>`).join('')}</div>
  ${fl?'':`<div class="chips">${zoneChips()}</div>`}
  ${tab==='refus'&&L.length?`<div class="mut" style="margin:-4px 0 10px">${L.length} devis refusé${L.length>1?'s':''} · <b>${eur(L.reduce((a,d)=>a+(d.fapv&&d.fapv.pv||0),0))} HT</b></div>`:''}
@@ -940,6 +955,8 @@ H('[data-a="deldos"]',()=>{const id=route().slice(8);dlg(`<h2>Supprimer ce dossi
 H('[data-backto]',el=>{const i=+el.dataset.backto,id=route().slice(8),d0=get('dossiers',id);dlg(`<h2>Revenir à l’étape « ${STEPS[i]} » ?</h2><div>Le dossier repasse de « ${STEPS[d0.etape]} » à « ${STEPS[i]} ». Les informations déjà saisies (devis, FAPV, planning, points) sont conservées.</div>`,()=>{const d=mut('dossiers',id);d.etape=i;if(i<2){all('taches').filter(t=>t.doss===id&&!t.done&&t.titre==='Devis à relancer').forEach(t=>del('taches',t.id));delete d.devisEnv}put('dossiers',d)},'Revenir')}),
 H('[data-a="refus"]',()=>{const id=route().slice(8);dlg(`<h2>Devis refusé</h2><div class="mut">Le dossier passe dans l’onglet « Refusés » et la relance est supprimée.</div><label>Motif (facultatif)<input id="rf1" placeholder="Ex. trop cher, travaux reportés, autre entreprise…"></label>`,()=>{const d=mut('dossiers',id);d.refus={quand:iso(TODAY),motif:$('rf1').value.trim()};all('taches').filter(t=>t.doss===id&&!t.done&&/^devis à (relancer|faire)$/i.test(t.titre)).forEach(t=>del('taches',t.id));put('dossiers',d);ui.dtab='refus'});setTimeout(()=>{const i=$('rf1');if(i)i.focus()},50)}),
 H('[data-a="unrefus"]',()=>{const d=mut('dossiers',route().slice(8));delete d.refus;if(d.etape===2&&d.devisEnv){const r=relanceDate(d.devisEnv);put('taches',{id:nid('k'),titre:'Devis à relancer',doss:d.id,type:'Devis',cree:r,des:r,ech:'',done:false})}put('dossiers',d);ui.dtab='envoye';render()}),
+H('[data-a="ocoui"]',()=>dlg('<h2>Importer les 7 dossiers Ouest C ?</h2><div>Ils seront créés dans <b>ce compte</b>, à l’étape « Visite faite », avec la tâche « Devis à faire ». Les lycées manquants seront ajoutés.</div>',()=>importOC())),
+H('[data-a="ocnon"]',()=>{ocFlag();render()}),
 H('[data-a="collegues"]',()=>collDlg()),
 H('[data-voir]',el=>{const [o,...n]=el.dataset.voir.split('|');$('dlg').close();voirCollegue(o,n.join('|'))}),
 H('[data-a="moiplan"]',()=>{ui.voir=null;OTH={owner:null,nom:'',maps:null,err:''};render()}),
