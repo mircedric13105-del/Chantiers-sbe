@@ -677,7 +677,7 @@ const rvOf=d=>d.rv||{};
 const rvFini=d=>!!rvOf(d).fini;
 const RVF=[['travaux','Travaux à prévoir','Ce qu’il faut faire, quantités, longueurs…'],['materiel','Matériel à prévoir','Références, marques, quantités…'],['duree','Temps estimé','Ex. 2 jours à 2 techniciens'],['acces','Accès, clés, consignes','Badge, gardien, horaires, coupures possibles…'],['contact','Interlocuteur sur place','Nom, fonction, téléphone']];
 function dosCard(d,href){const l=lyc(d.lyc),n=constatsOf(d.id).length;
- return `<a class="val" href="${href}" style="text-decoration:none;align-items:flex-start"><span class="pnum" style="--c:${rvFini(d)?'var(--g)':'var(--sbe-d)'}">${rvFini(d)?'✓':'V'}</span><div style="flex:1;min-width:0"><b>${esc(l.nom)}</b><div class="mut">${esc(l.ville)} · ${esc(d.objet)}</div><div class="mut">${!rvFini(d)&&rdvDos(d.id)?'<b>RDV '+esc(dfr(rdvDos(d.id).date))+(rdvDos(d.id).h?' à '+esc(rdvDos(d.id).h.replace(':','h')):'')+'</b> · ':''}${rvFini(d)?'Visite faite le '+esc(rvOf(d).fini.slice(0,10).split('-').reverse().join('/')):n?n+' constat(s) – visite en cours':'Reçue le '+dcourt(d.recu||d.cree)}</div></div><span class="mut">›</span></a>`}
+ return `<a class="val" href="${href}" style="text-decoration:none;align-items:flex-start"><span class="pnum" style="--c:${rvFini(d)?'var(--g)':'var(--sbe-d)'}">${rvFini(d)?'✓':'V'}</span><div style="flex:1;min-width:0"><b>${esc(l.nom)}</b><div class="mut">${esc(l.ville)} · ${esc(d.objet)}</div><div class="mut">${!rvFini(d)&&rdvDos(d.id)?'<b>RDV '+esc(dfr(rdvDos(d.id).date))+(rdvDos(d.id).h?' à '+esc(rdvDos(d.id).h.replace(':','h')):'')+'</b> · ':''}${rvFini(d)?'Visite faite le '+esc(rvOf(d).fini.slice(0,10).split('-').reverse().join('/')):n?n+' constat(s) – visite en cours':'Reçue le '+dcourt(d.recu||d.cree)}</div></div>${trCount(d.id).a?`<span class="pill p-o" style="margin-right:6px">${trCount(d.id).a} à valider</span>`:''}<span class="mut">›</span></a>`}
 function vVisites(){const D=all('dossiers').filter(d=>mine(dzone(d)));
  const af=D.filter(d=>!rvFini(d)&&d.etape<=1).sort((a,b)=>(a.recu||a.cree||'').localeCompare(b.recu||b.cree||''));
  const fa=D.filter(d=>rvFini(d)).sort((a,b)=>rvOf(b).fini.localeCompare(rvOf(a).fini)).slice(0,10);
@@ -709,9 +709,14 @@ function vVisiteMob(d){const l=lyc(d.lyc),C=constatsOf(d.id),rv=rvOf(d),Dc=docsO
  ${ui.msg?`<div class="ok">${esc(ui.msg)}</div>`:''}
  <div class="card"><h2>Client</h2>${d.demandeur?`<div><b>Demandeur :</b> ${esc(d.demandeur)}</div>`:''}${l.contact?`<div><b>Contact lycée :</b> ${esc(l.contact)}</div>`:''}<div class="mut">Reçue le ${dfr(d.recu||d.cree)}${d.ech?' · échéance '+dfr(d.ech):''}</div>${d.desc?`<p>${esc(d.desc)}</p>`:''}</div>
  ${Dc.length?`<div class="card"><h2>Documents reçus (${Dc.length})</h2>${Dc.map(x=>`<button class="val" data-opendoc="${x.id}" style="width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);font:inherit;cursor:pointer">${isImg(x)?`<img alt="" src="${esc(safeSrc(x.src))}" style="width:44px;height:44px;object-fit:cover;border-radius:6px">`:`<span class="pnum" style="--c:#8a8880">${isPdf(x)?'PDF':'F'}</span>`}<div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">${esc(x.nom)}</b><div class="mut">${esc(x.type)}</div></div><span class="mut">›</span></button>`).join('')}</div>`:''}
-${d.etape>=3&&constatsOf(d.id).length?`<div class="card"><h2>Travaux des techniciens</h2>${travHtml(d,true)}</div>`:''}
+${mdtHtml(d)}${mdtCur(d)!=='visite'?travHtml(d,true,mdtCur(d)==='afaire'?'todo':'fait'):`
 <a class="btn" href="#pvr-${d.id}" style="display:block;text-align:center;margin-bottom:12px">📝 PV de réception${d.pvr&&d.pvr.signe?' (signé)':''}</a>
-${visiteForm(d)}`}
+${visiteForm(d)}`}`}
+const mdtOn=d=>constatsOf(d.id).length>0&&(d.etape>=3||rvFini(d));
+const mdtCur=d=>!mdtOn(d)?'visite':ui.mdt&&ui.mdt.id===d.id?ui.mdt.t:d.etape>=3?'afaire':'visite';
+function mdtHtml(d){if(!mdtOn(d))return '';const k=trCount(d.id),c=mdtCur(d);
+ const T=[['visite','Visite'],['afaire',`À faire (${k.n-k.f})`],['faites',`Faites (${k.f})${k.a?` <span class="dtn" style="background:var(--r);color:#fff" title="${k.a} à valider">${k.a}</span>`:''}`]];
+ return `<div class="dtabs" role="tablist" style="margin-bottom:12px">${T.map(([t,v])=>`<button role="tab" class="dtab ${c===t?'on':''}" aria-selected="${c===t}" data-mdt="${d.id}|${t}">${v}</button>`).join('')}</div>`}
 function visiteForm(d){const C=constatsOf(d.id),rv=rvOf(d),rd=rdvDos(d.id);return `${rv.fini?'':`<div class="card" style="margin-bottom:12px"><div class="row"><div style="flex:1">${rd?`<b>RDV de visite : ${esc(dfr(rd.date))}${rd.h?' à '+esc(rd.h.replace(':','h')):''}</b>${rd.lieu?'<div class="mut">'+esc(rd.lieu)+'</div>':''}`:'<span class="mut">Visite pas encore programmée.</span>'}</div>${rd?`<button class="btn sm gh" data-rdv="${rd.id}">Modifier</button>`:`<button class="btn sm pri" data-rdvdos="${d.id}">Programmer la visite</button>`}</div></div>`}<h2 style="margin:18px 0 8px">Constats de visite (${C.length})</h2>
  <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px"><label class="btn big pri" style="cursor:pointer">📷 Photo<input type="file" accept="image/*" capture="environment" data-cnew="photo" style="display:none"></label><button class="btn big gh" data-cnew="note">✎ Note</button></div>
  <label class="btn sm gh" style="cursor:pointer;margin:-4px 0 12px;width:100%">Ajouter des photos de la galerie<input type="file" accept="image/*" multiple data-cnew="galerie" style="display:none"></label>
@@ -772,11 +777,11 @@ function trItem(c,i,cdt){const t=trOf(c),e=t.etat,done=trDone(c);
  ${cdt&&e==='fait'?`<button class="btn sm pri" data-trok="${c.id}">✓ Valider</button><button class="btn sm gh" data-trres="${c.id}" style="color:var(--r)">Mettre une réserve</button>`:''}
  ${cdt&&e==='ok'?`<button class="btn sm gh" data-trres="${c.id}" style="color:var(--r)">Mettre une réserve</button><button class="btn sm gh" data-trundo="${c.id}">Annuler la validation</button>`:''}
  ${cdt&&e==='reserve'?`<button class="btn sm gh" data-trundo="${c.id}">Lever la réserve</button>`:''}</div></div>`}
-function travHtml(d,cdt){const C=constatsOf(d.id);if(!C.length)return `<div class="card empty">Pas de travaux : le rapport de visite n’a aucun constat.</div>`;
+function travHtml(d,cdt,part){const C=constatsOf(d.id);if(!C.length)return `<div class="card empty">Pas de travaux : le rapport de visite n’a aucun constat.</div>`;
  const k=trCount(d.id),todo=C.map((c,i)=>[c,i]).filter(([c])=>!trDone(c)),fait=C.map((c,i)=>[c,i]).filter(([c])=>trDone(c));
  return `<div class="mut" style="margin-bottom:8px">${k.f}/${k.n} faits${k.v?` · ${k.v} validés`:''}${k.a?` · <b>${k.a} à valider</b>`:''}. Cocher « Fait » ouvre l’appareil photo : la photo est obligatoire.</div>
- <h3 style="margin:10px 0 6px">À faire (${todo.length})</h3>${todo.map(([c,i])=>trItem(c,i,cdt)).join('')||'<div class="mut" style="margin-bottom:8px">Tout est fait.</div>'}
- <h3 style="margin:16px 0 6px">Tâches faites (${fait.length})</h3>${fait.map(([c,i])=>trItem(c,i,cdt)).join('')||'<div class="mut">Rien de coché pour l’instant.</div>'}<div class="mut" id="trmsg"></div>`}
+ ${part!=='fait'?`<h3 style="margin:10px 0 6px">${part?'Tâches à faire':'À faire'} (${todo.length})</h3>${todo.map(([c,i])=>trItem(c,i,cdt)).join('')||'<div class="mut" style="margin-bottom:8px">Tout est fait.</div>'}`:''}
+ ${part!=='todo'?`<h3 style="margin:${part?10:16}px 0 6px">Tâches faites (${fait.length})</h3>${fait.map(([c,i])=>trItem(c,i,cdt)).join('')||'<div class="mut">Rien de coché pour l’instant.</div>'}`:''}<div class="mut" id="trmsg"></div>`}
 async function trFait(cid,files){const m=$('trmsg');if(m)m.textContent='Envoi de la photo…';
  try{const ph=await photoFiles(files);if(!ph.length)throw new Error('photo illisible');editC(cid,c=>{const t={...(c.trav||{})};if(t.etat==='reserve')t.hist=[...(t.hist||[]),{motif:t.motif,quand:t.resQuand}];t.etat='fait';t.photos=ph;t.par=quiSuis();t.quand=nowTxt();delete t.valPar;delete t.valQuand;c.trav=t});ui.msg='Tâche faite : photo envoyée au conducteur.';render()}
  catch(e){const n=$('trmsg');if(n)n.textContent='Échec de l’envoi : '+((e&&e.message)||e)}}
@@ -1031,6 +1036,7 @@ H('[data-start]',el=>{const d=mut('dossiers',el.dataset.start);d.etape=5;put('do
 H('[data-trok]',el=>{editC(el.dataset.trok,c=>{const t={...(c.trav||{}),etat:'ok',valPar:quiSuis(),valQuand:nowTxt()};delete t.motif;c.trav=t});render()}),
 H('[data-trres]',el=>{const id=el.dataset.trres;dlg(`<h2>Mettre une réserve</h2><div class="mut">La tâche repasse « à faire » chez le technicien, avec votre motif. Il devra refaire une photo.</div><label>Motif<textarea id="trm" placeholder="Ex. Repérage manquant, cache non reposé…"></textarea></label>`,()=>{const m=$('trm').value.trim();if(!m){$('trm').focus();return false}editC(id,c=>{c.trav={...(c.trav||{}),etat:'reserve',motif:m,resPar:quiSuis(),resQuand:nowTxt()}})})}),
 H('[data-trundo]',el=>{editC(el.dataset.trundo,c=>{const t={...(c.trav||{})};t.etat=t.photos&&t.photos.length?'fait':'';delete t.valPar;delete t.valQuand;delete t.motif;if(!t.etat)delete t.etat;c.trav=t});render()}),
+H('[data-mdt]',el=>{const [id,t]=el.dataset.mdt.split('|');ui.mdt={id,t};render()}),
 H('[data-tv]',el=>{ui.tv=el.dataset.tv;render()}),
 H('[data-a="heures"]',()=>{const t=curTech(),td=iso(TODAY);put('heures',{id:t+'_'+td,tech:t,date:td,h:num($('hj').value)});ui.msg='Heures enregistrées.';ui.tv='jour';render()}),
 H('[data-a="conge"]',()=>{const t=curTech();let d=pd($('cg1').value),f=pd($('cg2').value),n=0;while(d<=f&&n<40){if(d.getDay()%6)put('conges',{id:t+'_'+iso(d),tech:t,date:iso(d),statut:'att',type:$('cgt').value});d=addD(d,1);n++}
