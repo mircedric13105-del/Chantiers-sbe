@@ -49,6 +49,7 @@ async function initStore(){
  COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{clearTimeout(to);const m=new Map();
   snap.docs.forEach(d=>m.set(d.id??(d.ref&&d.ref.id),d.data()));
   for(const[k,v]of pend)if(k.startsWith(c+'/'))m.set(k.slice(c.length+1),v);
+  if(c==='constats'&&mode==='db')try{trWatch(D[c],m)}catch(e){console.error(e)}
   D[c]=m;if(mode!=='db'){if(++n>=COLS.length){mode='db';setTimeout(()=>{all('dossiers').forEach(d=>{const P=d.panier||[];if(P.length&&!P.some(x=>x.st==='afaire'))cmdTask(d.id,true)});try{importDevis()}catch(e){console.error(e)}all('affect').forEach(a=>{const d=get('dossiers',a.doss);if(d&&!a.lib){const x=mut('affect',a.id);x.lib=lyc(d.lyc).nom+' · '+(d.objet||'');put('affect',x)}});},1500);render()}}else schedule()},
  err=>{clearTimeout(to);syncErr=String(err&&err.message||err);if(mode==='wait'){mode='db';render()}else paintNav()}));
 }
@@ -118,7 +119,7 @@ function paintNav(){const r=route(),base=r.startsWith('dossier-')||r.startsWith(
  document.body.classList.toggle('cm',cdtMob());
  if(me&&me.role==='tech'||cdtMob()){$('nav').innerHTML=`<a class="logo" href="#taches"><img src="${LOGO}" alt="spie batignolles"><span>/énergie</span></a>${syncHtml()}`;return}
  const nU=all('taches').filter(t=>tVis(t)&&urg(t)==='r').length,nD=all('dossiers').filter(d=>d.etape===0&&mine(dzone(d))).length,nC=all('dossiers').reduce((a,d)=>a+(d.panier||[]).filter(p=>p.st==='afaire').length,0);
- const badge={taches:nU,dossiers:nD,commandes:nC};
+ const nV=all('dossiers').filter(d=>mine(dzone(d))).reduce((a,d)=>a+trCount(d.id).a,0);const badge={taches:nU,dossiers:nD+nV,commandes:nC};
  $('nav').innerHTML=`<a class="logo" href="#taches"><img src="${LOGO}" alt="spie batignolles"><span>/énergie</span></a>${syncHtml()}`+Object.entries(ROUTES).map(([k,v])=>`<a href="#${k}" class="${base===k?'on':''}">${v}${badge[k]?`<b>${badge[k]}</b>`:''}</a>`).join('')+
  `<div class="who"><b>Conducteur de travaux</b><button class="mzbtn" data-a="meszones" title="Choisir mes zones">${(cfg().mesZones||[]).length?(cfg().mesZones.map(z=>esc(zone(z).nom)).join(' · ')):'Toutes les zones'} <span>✎ choisir</span></button><button class="btn sm gh" style="margin-top:10px;width:100%" data-a="whoami">Changer d’utilisateur</button><button class="btn sm gh" style="margin-top:6px;width:100%" data-mobmode="1">Version téléphone</button>${LOGOUT()}</div>`}
 
@@ -585,6 +586,7 @@ function vAccueil(){const T=all('taches').filter(t=>{const d=get('dossiers',t.do
  <div class="quick">${[['newdos','Nouvelle demande'],['mail','Coller un mail'],['newtask','Tâche'],['qvisite','Rapport de visite']].map(([a,l])=>`<button class="btn" data-a="${a}">${l}</button>`).join('')}</div>
  ${ui.msg?`<div class="ok">${esc(ui.msg)}</div>`:''}
  <div class="card"><h2>Mes rendez-vous aujourd’hui</h2>${rdvOf(iso(TODAY)).map(rdvItem).join('')||'<div class="mut">Aucun rendez-vous.</div>'}<div class="row" style="margin-top:8px"><a class="btn sm gh" href="#agenda">Mon agenda</a><button class="btn sm gh" data-newrdv="${iso(TODAY)}">+ Rendez-vous</button></div></div>
+ ${(()=>{const TV=all('dossiers').filter(d=>mine(dzone(d))&&trCount(d.id).a);const n=TV.reduce((a,d)=>a+trCount(d.id).a,0);return `<div class="card"><h2>Photos des techniciens à valider ${n?`<span class="pill p-o">${n}</span>`:''}</h2>${TV.map(d=>`<a class="val" href="#dossier-${d.id}" data-godt="trav" style="text-decoration:none"><span class="pnum" style="--c:var(--sbe-d)">📷</span><div style="flex:1"><b>${esc(lyc(d.lyc).nom)}</b><div class="mut">${esc(d.objet)} · ${trCount(d.id).a} tâche(s) faite(s) à valider</div></div><span class="mut">›</span></a>`).join('')||'<div class="mut">Rien à valider.</div>'}${notifBtn()}</div>`})()}
  <div class="card"><h2>À valider ${AV.length+CG.length?`<span class="pill p-o">${AV.length+CG.length}</span>`:''}</h2>
  ${AV.map(p=>{const d=get('dossiers',p.doss),t=tech(p.tech);return `<div class="val"><span class="pnum" style="--c:${PST.averifier[1]}">${p.num}</span><div class="clk" data-open-pt="${p.id}"><b>${esc(p.titre)}</b><div class="mut">${esc(lyc(d.lyc).nom)}${t?' · '+esc(t.nom):''}${(p.photos||[]).length?' · '+p.photos.length+' photo(s)':''}</div></div><div class="vb"><button class="btn sm pri" data-okpt="${p.id}">Valider</button><button class="btn sm gh" data-kopt="${p.id}">Renvoyer</button></div></div>`}).join('')}
  ${Object.entries(cgG).map(([tid,cs])=>{const t=tech(tid);return `<div class="val"><span class="pnum" style="--c:#8a8880">C</span><div><b>Congé – ${t?esc(t.nom):'?'}</b><div class="mut">${esc(cs[0].type||'Congé')} · ${cs.length===1?dfr(cs[0].date):`${dcourt(cs[0].date)} → ${dcourt(cs[cs.length-1].date)} (${cs.length} j)`}</div></div><div class="vb"><button class="btn sm pri" data-cgall="${cs.map(c=>c.id).join(',')}">Accepter</button><button class="btn sm gh" data-cgno="${cs.map(c=>c.id).join(',')}">Refuser</button></div></div>`}).join('')}
@@ -689,7 +691,7 @@ function vDossiersMob(){const q=(ui.ms||'').toLowerCase();const D=all('dossiers'
  return `<div class="head"><h1>Dossiers</h1></div><input id="msearch" type="search" placeholder="Rechercher un lycée, une ville, un objet…" value="${esc(ui.ms||'')}" style="margin-bottom:12px" aria-label="Rechercher">
  <div class="card">${D.map(d=>dosCard(d,'#dossier-'+d.id).replace('</div></div><span','</div><div class="mut">Étape : '+STEPS[d.etape]+'</div></div><span')).join('')||'<div class="mut">Aucun dossier.</div>'}</div>`}
 function vCompte(){return `<div class="head"><h1>Compte</h1></div><div class="card"><b>Conducteur de travaux</b><div class="mut">${(cfg().mesZones||[]).map(z=>esc(zone(z).nom)).join(' · ')||'Toutes les zones'}</div>
- <div class="note">Sur le téléphone : visites, dossiers, rapports et planning des techniciens. Devis, commandes et réglages restent sur l’ordinateur.</div></div><button class="btn gh" data-a="whoami" style="width:100%;margin-bottom:8px">Changer d’utilisateur</button><button class="btn gh" data-mobmode="0" style="width:100%">Afficher la version ordinateur</button>${LOGOUT()}`}
+ <div class="note">Sur le téléphone : visites, dossiers, rapports et planning des techniciens. Devis, commandes et réglages restent sur l’ordinateur.</div></div><div class="card"><h2>Notifications</h2><div class="mut">Être prévenu quand un technicien coche une tâche « fait » avec sa photo.</div>${notifBtn()}</div><button class="btn gh" data-a="whoami" style="width:100%;margin-bottom:8px">Changer d’utilisateur</button><button class="btn gh" data-mobmode="0" style="width:100%">Afficher la version ordinateur</button>${LOGOUT()}`}
 function vPlanMob(){const pv=ui.mpv||'jour',ch=`<div class="chips" style="margin:0 0 12px">${[['jour','Jour'],['semaine','Semaine']].map(([k,l])=>`<button class="chip ${pv===k?'on':''}" data-mpv="${k}">${l}</button>`).join('')}</div>`;
  if(pv==='jour')return vJour().replace('<div class="head"><h1>Équipe</h1></div>','<div class="head"><h1>Planning des techniciens</h1></div>'+ch).replace(/<div class="note">Pour poser[^<]*<\/div>/,'<div class="note">Pour poser une intervention : planning sur l’ordinateur.</div>');
  const k=ui.mwk||0,m=monOf(k),days=[0,1,2,3,4].map(i=>iso(addD(m,i)));
@@ -785,6 +787,25 @@ function travHtml(d,cdt,part){const C=constatsOf(d.id);if(!C.length)return `<div
 async function trFait(cid,files){const m=$('trmsg');if(m)m.textContent='Envoi de la photo…';
  try{const ph=await photoFiles(files);if(!ph.length)throw new Error('photo illisible');editC(cid,c=>{const t={...(c.trav||{})};if(t.etat==='reserve')t.hist=[...(t.hist||[]),{motif:t.motif,quand:t.resQuand}];t.etat='fait';t.photos=ph;t.par=quiSuis();t.quand=nowTxt();delete t.valPar;delete t.valQuand;c.trav=t});ui.msg='Tâche faite : photo envoyée au conducteur.';render()}
  catch(e){const n=$('trmsg');if(n)n.textContent='Échec de l’envoi : '+((e&&e.message)||e)}}
+
+/* ---- alertes : un technicien a coché « fait » avec photo ---- */
+function trWatch(old,neu){if(me&&me.role==='tech')return;
+ for(const[id,v]of neu){const t=v&&v.trav;if(!t||t.etat!=='fait')continue;const o=old.get(id),ot=o&&o.trav;if(ot&&ot.etat==='fait'&&ot.quand===t.quand)continue;
+  const d=get('dossiers',v.doss);if(!d||!mine(dzone(d)))continue;
+  alerte(`📷 ${t.par||'Un technicien'} : tâche faite`,`${lyc(d.lyc).nom} – ${(v.lieu?v.lieu+' : ':'')+(v.txt||d.objet||'').slice(0,90)}`,d.id,'tr-'+id)}}
+let swReg=null;
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{});
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go)location.href=e.data.go})}
+const notifOk=()=>'Notification' in window&&Notification.permission==='granted';
+const notifEtat=()=>!('Notification' in window)?'absent':Notification.permission;
+function alerte(titre,txt,did,tag){const url=location.href.split('#')[0]+'#dossier-'+did;
+ let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
+ el.innerHTML=`<b>${esc(titre)}</b><div>${esc(txt)}</div><div class="row" style="margin-top:8px;gap:6px"><button class="btn sm pri" data-toastgo="${did}">Voir et valider</button><button class="btn sm gh" data-toastx>Fermer</button></div>`;el.className='on';
+ clearTimeout(el._t);el._t=setTimeout(()=>{el.className=''},20000);
+ try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}
+ if(notifOk()){const o={body:txt,tag,icon:'logo.png',badge:'logo.png',data:{url}};
+  (swReg?swReg.showNotification(titre,o):Promise.reject()).catch(()=>{try{const n=new Notification(titre,o);n.onclick=()=>{window.focus();location.href=url}}catch(e){}})}}
+const notifBtn=()=>{const e=notifEtat();return e==='default'?`<button class="btn ${cdtMob()?'big ':''}gh" data-a="notifon" style="width:100%;margin:8px 0">🔔 Activer les notifications</button>`:e==='granted'?`<div class="mut" style="margin:8px 0">🔔 Notifications activées sur cet appareil.</div>`:e==='denied'?`<div class="mut" style="margin:8px 0">🔕 Notifications bloquées sur cet appareil : autorisez-les dans les réglages du navigateur pour ce site.</div>`:''};
 
 /* ================= PV de réception (fait par le conducteur de travaux) ================= */
 const PVRDEC={sans:'Réception prononcée sans réserve',avec:'Réception prononcée avec réserves',refus:'Réception refusée / ajournée'};
@@ -1036,6 +1057,9 @@ H('[data-start]',el=>{const d=mut('dossiers',el.dataset.start);d.etape=5;put('do
 H('[data-trok]',el=>{editC(el.dataset.trok,c=>{const t={...(c.trav||{}),etat:'ok',valPar:quiSuis(),valQuand:nowTxt()};delete t.motif;c.trav=t});render()}),
 H('[data-trres]',el=>{const id=el.dataset.trres;dlg(`<h2>Mettre une réserve</h2><div class="mut">La tâche repasse « à faire » chez le technicien, avec votre motif. Il devra refaire une photo.</div><label>Motif<textarea id="trm" placeholder="Ex. Repérage manquant, cache non reposé…"></textarea></label>`,()=>{const m=$('trm').value.trim();if(!m){$('trm').focus();return false}editC(id,c=>{c.trav={...(c.trav||{}),etat:'reserve',motif:m,resPar:quiSuis(),resQuand:nowTxt()}})})}),
 H('[data-trundo]',el=>{editC(el.dataset.trundo,c=>{const t={...(c.trav||{})};t.etat=t.photos&&t.photos.length?'fait':'';delete t.valPar;delete t.valQuand;delete t.motif;if(!t.etat)delete t.etat;c.trav=t});render()}),
+H('[data-a="notifon"]',()=>{if(!('Notification' in window))return;Notification.requestPermission().then(p=>{if(p==='granted'){const o={body:'Vous serez prévenu quand un technicien coche une tâche avec photo.',icon:'logo.png'};(swReg?swReg.showNotification('Notifications activées',o):Promise.reject()).catch(()=>{try{new Notification('Notifications activées',o)}catch(e){}})}render()})}),
+H('[data-toastgo]',el=>{const t=$('toast');if(t)t.className='';const id=el.dataset.toastgo;if(cdtMob())ui.mdt={id,t:'faites'};else ui.dt='trav';location.hash='dossier-'+id;render()}),
+H('[data-toastx]',()=>{const t=$('toast');if(t)t.className=''}),
 H('[data-mdt]',el=>{const [id,t]=el.dataset.mdt.split('|');ui.mdt={id,t};render()}),
 H('[data-tv]',el=>{ui.tv=el.dataset.tv;render()}),
 H('[data-a="heures"]',()=>{const t=curTech(),td=iso(TODAY);put('heures',{id:t+'_'+td,tech:t,date:td,h:num($('hj').value)});ui.msg='Heures enregistrées.';ui.tv='jour';render()}),
