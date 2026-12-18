@@ -113,7 +113,7 @@ const MQ='(max-width:700px), (pointer:coarse) and (max-width:1100px)';
 let mobF=null;try{mobF=localStorage.getItem('sbe-mob')}catch(e){}
 const setMobF=v=>{mobF=v;try{localStorage.setItem('sbe-mob',v)}catch(e){}};
 const isMobile=()=>{const f=mobF;return f==='1'?true:f==='0'?false:window.matchMedia(MQ).matches};
-const ROUTES={accueil:'Tableau de bord',agenda:'Mon agenda',taches:'Tâches',dossiers:'Dossiers',points:'Points terrain',lycees:'Zones et lycées',planning:'Planning et charge',equipe:'Équipe',commandes:'Commandes'};
+const ROUTES={accueil:'Tableau de bord',agenda:'Mon agenda',taches:'Tâches',dossiers:'Dossiers',points:'Points terrain',lycees:'Zones et lycées',planning:'Planning et charge',equipe:'Équipe',commandes:'Commandes',stats:'Statistiques'};
 const route=()=>location.hash.slice(1)||'accueil';
 const go=h=>{if(location.hash.slice(1)===h)render();else location.hash=h};
 
@@ -425,6 +425,49 @@ function vCharge(){const T=techs(),W=[...Array(8)].map((_,i)=>monOf(ui.wk+i));
  <div class="note">Charge = heures d’intervention planifiées + congés validés, rapportées aux heures du contrat (35 h pour les techniciens, modifiable dans Équipe ; réparti sur 4,5 jours). Vert jusqu’à 85 %, jaune jusqu’à 100 %, rouge au-delà. Un clic ouvre la semaine.</div>`}
 
 /* ---------- Commandes ---------- */
+/* ================= statistiques : camemberts ================= */
+const SC=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'];
+function pieSvg(D,fmt){const tot=D.reduce((a,x)=>a+x.v,0);if(!tot)return '<div class="mut" style="padding:30px 0;text-align:center">Pas encore de données.</div>';
+ const R=90,c=100;let a=-Math.PI/2;const pt=t=>`${(c+R*Math.cos(t)).toFixed(2)} ${(c+R*Math.sin(t)).toFixed(2)}`;
+ const sl=D.filter(x=>x.v>0).map(x=>{const f=x.v/tot,b=a+f*2*Math.PI,tip=`${x.lb} : ${fmt(x.v)} (${fr(f*100,0)} %)${x.sub?' · '+x.sub:''}`;
+  const d=f>=0.9999?`M ${c} ${c-R} A ${R} ${R} 0 1 1 ${c-0.01} ${c-R} Z`:`M ${c} ${c} L ${pt(a)} A ${R} ${R} 0 ${f>0.5?1:0} 1 ${pt(b)} Z`;
+  const m=(a+b)/2,lab=f>=0.07?`<text x="${(c+R*0.62*Math.cos(m)).toFixed(1)}" y="${(c+R*0.62*Math.sin(m)).toFixed(1)}" class="pielab">${fr(f*100,0)} %</text>`:'';a=b;
+  return `<path d="${d}" fill="${x.col}" data-tip="${esc(tip)}"></path>${lab}`}).join('');
+ return `<div class="pie"><svg viewBox="0 0 200 200" role="img" aria-label="${esc(D.map(x=>`${x.lb} ${fmt(x.v)}`).join(', '))}">${sl}</svg>
+ <div class="plg">${D.map(x=>`<div class="plr" data-tip="${esc(x.lb+' : '+fmt(x.v)+(x.sub?' · '+x.sub:''))}"><i style="background:${x.col}"></i><span class="pll">${esc(x.lb)}${x.sub?`<small>${esc(x.sub)}</small>`:''}</span><b>${fmt(x.v)}</b><span class="mut">${fr(tot?x.v/tot*100:0,0)} %</span></div>`).join('')}
+ <div class="plr plt"><i></i><span class="pll">Total</span><b>${fmt(tot)}</b><span></span></div></div></div>`}
+const fdet=f=>f&&f.pv&&((f.hc||0)+(f.hch||0)+(f.fo||0)+(f.pan||0)+(f.moy||0)+(f.fch||0)+(f.st||0)+((f.sts||[]).length)>0);
+function vStats(){const yr=d=>String(d.devisEnv||d.recu||d.cree||'').slice(0,4);
+ const A0=all('dossiers').filter(d=>inZf(dzone(d)));const ys=[...new Set(A0.map(yr).filter(Boolean))].sort().reverse();
+ const A=A0.filter(d=>!ui.sy||yr(d)===ui.sy),pv=d=>d.fapv&&d.fapv.pv||0,ch=A.filter(d=>!d.refus&&d.etape>=3);
+ const eurk=v=>eur(Math.round(v));
+ // 1. avancement des travaux
+ const G=[['À faire (à programmer)',d=>d.etape<=4,SC[1]],['En cours',d=>d.etape===5,SC[0]],['Terminés',d=>d.etape>=6,SC[5]]];
+ const av=G.map(([lb,f,col])=>{const L=ch.filter(f);return {lb,col,v:L.reduce((a,d)=>a+pv(d),0),sub:L.length+' chantier'+(L.length>1?'s':'')}});
+ const avn=G.map(([lb,f,col])=>({lb,col,v:ch.filter(f).length}));
+ // 2. rentabilité des chantiers
+ const R=ch.filter(d=>fdet(d.fapv)).map(d=>({d,f:fapv(d.fapv)})),sans=ch.length-R.length;
+ const B=[['Objectif atteint (≥ 21,2 %)',x=>x.f.mbp>=21.2-1e-9,SC[5]],['Correcte (10 à 21,2 %)',x=>x.f.mbp>=10&&x.f.mbp<21.2-1e-9,SC[3]],['Faible (0 à 10 %)',x=>x.f.mbp>=0&&x.f.mbp<10,SC[1]],['Perte (marge négative)',x=>x.f.mbp<0,SC[7]]];
+ const rb=B.map(([lb,f,col])=>({lb,col,v:R.filter(f).length}));
+ const mbT=R.reduce((a,x)=>a+x.f.mb,0),pvT=R.reduce((a,x)=>a+pv(x.d),0);
+ // 3. rentabilité par zone
+ const Z=zones().filter(z=>R.some(x=>dzone(x.d)===z.id));
+ const rz=Z.map((z,i)=>{const L=R.filter(x=>dzone(x.d)===z.id),m=L.reduce((a,x)=>a+x.f.mb,0),p=L.reduce((a,x)=>a+pv(x.d),0);return {lb:z.nom,col:SC[i%3===0?0:i%3===1?2:6],v:Math.max(0,m),sub:`CA ${eurk(p)} · taux ${fr(p?m/p*100:0,1)} % · ${L.length} chantier${L.length>1?'s':''}`}});
+ // 4. devis
+ const Dv=[['Envoyés, sans réponse',d=>!d.refus&&!d.attente&&d.etape===2,SC[0]],['En attente (budget / sans retour)',d=>!d.refus&&d.attente&&d.etape===2,SC[3]],['Acceptés',d=>!d.refus&&d.etape>=3,SC[5]],['Refusés',d=>!!d.refus,SC[7]]];
+ const dv=Dv.map(([lb,f,col])=>{const L=A.filter(d=>d.etape>=2||d.refus).filter(f);return {lb,col,v:L.reduce((a,d)=>a+pv(d),0),sub:L.length+' devis'}});
+ const dec=dv[2].v+dv[3].v;
+ const top=R.slice().sort((a,b)=>a.f.mbp-b.f.mbp);
+ return `<div class="head"><h1>Statistiques</h1></div>
+ <div class="chips">${zoneChips()}<span style="flex:1"></span>${['',...ys].map(y=>`<button class="chip ${(ui.sy||'')===y?'on':''}" data-sy="${y}">${y||'Toutes les années'}</button>`).join('')}</div>
+ <div class="stg">
+  <div class="card"><h2>Travaux : à faire, en cours, terminés</h2><div class="mut">Chantiers acceptés, en montant HT des devis.</div>${pieSvg(av,eurk)}<div class="mut" style="font-size:13px">En nombre : ${avn.map(x=>`${x.lb.split(' (')[0].toLowerCase()} ${x.v}`).join(' · ')}.</div></div>
+  <div class="card"><h2>Rentabilité des chantiers</h2><div class="mut">Taux de marge brute selon la FAPV (objectif 21,2 %), en nombre de chantiers.</div>${pieSvg(rb,v=>String(v))}<div class="mut" style="font-size:13px">${R.length?`Marge brute totale : <b>${eurk(mbT)}</b> sur ${eurk(pvT)} HT, soit <b>${fr(pvT?mbT/pvT*100:0,1)} %</b>.`:''}${sans?` ${sans} chantier${sans>1?'s':''} sans FAPV détaillée (non compté${sans>1?'s':''}).`:''}</div></div>
+  <div class="card"><h2>Rentabilité par zone</h2><div class="mut">Part de la marge brute (€) apportée par chaque zone.</div>${pieSvg(rz,eurk)}</div>
+  <div class="card"><h2>Devis</h2><div class="mut">Montant HT des devis envoyés selon leur réponse.</div>${pieSvg(dv,eurk)}<div class="mut" style="font-size:13px">${dec?`Taux de transformation (acceptés / réponses reçues) : <b>${fr(dv[2].v/dec*100,0)} %</b> en montant.`:''}</div></div>
+ </div>
+ <div class="card"><h2>Marge par chantier</h2><div class="mut" style="margin-bottom:8px">Du moins rentable au plus rentable. Le trait marque l’objectif de 21,2 %.</div>
+ ${top.map(x=>{const l=lyc(x.d.lyc),p=x.f.mbp,w=p<0?4:Math.max(1,Math.min(100,p/40*100));return `<a class="mrow" href="#dossier-${x.d.id}" data-tip="${esc(`${l.nom} – ${x.d.objet} : marge ${eurk(x.f.mb)} sur ${eurk(pv(x.d))} HT (${fr(p,1)} %)`)}"><span class="mn"><b>${esc(l.nom)}</b> <span class="mut">${esc(objCourt(x.d.objet,l))}</span></span><span class="mb"><span style="width:${w}%;background:${p<0?SC[7]:p<10?SC[1]:p<21.2-1e-9?SC[3]:SC[5]}"></span><i style="left:${21.2/40*100}%"></i></span><b class="mv">${fr(p,1)} %</b></a>`}).join('')||'<div class="mut">Aucun chantier accepté avec une FAPV détaillée.</div>'}</div>`}
 function vCommandes(){const L=all('dossiers').filter(d=>(d.panier||[]).length&&d.etape<7&&inZf(dzone(d)));
  const c={afaire:0,partiel:0,commande:0,livre:0};L.forEach(d=>d.panier.forEach(p=>c[p.st]=(c[p.st]||0)+1));
  return `<div class="head"><h1>Commandes à faire</h1></div><div class="chips">${zoneChips()}</div>
@@ -920,7 +963,7 @@ function render(){{const h=route();if(h==='version-telephone'||h==='version-ordi
  if(me&&me.role==='tech'){if(!tech(me.tech)){setMe(null);return render()}ui.curDos=ui.cur;m.innerHTML=vPhone(false);ui.msg='';if(ui.tv==='pv')initSig();initViewer();showPage();return}
  ui.curDos=r.startsWith('dossier-')?r.slice(8):r==='telephone'?ui.cur:'';
  let page;try{
- page=cdtMob()?(r==='dossiers'?vDossiersMob():r==='compte'?vCompte():r==='planning'?vPlanMob():r==='agenda'?vAgenda(true):r.startsWith('dossier-')&&get('dossiers',r.slice(8))?vVisiteMob(get('dossiers',r.slice(8))):r.startsWith('rv-')?vRV(r.slice(3)):r.startsWith('pvr-')?vPVR(r.slice(4)):vVisites()):r==='accueil'?vAccueil():r==='agenda'?vAgenda(false):r==='jour'?vJour():r==='plus'?vPlus():r==='demandes'?(ui.dtab='afaire',vDossiers()):r==='dossiers'?vDossiers():r==='lycees'?vLycees():r==='planning'?vPlanning():r==='equipe'?vEquipe():r==='commandes'?vCommandes():r==='points'?vPointsAll():r.startsWith('rapport-')?vRapport(r.slice(8)):r.startsWith('levee-')?vLevee(r.slice(6)):r.startsWith('rv-')?vRV(r.slice(3)):r.startsWith('pvr-')?vPVR(r.slice(4)):r==='telephone'?(ui.pmode==='cdt'?phoneHead()+cdtPreview():vPhone(true)):r.startsWith('dossier-')?vDossier(r.slice(8)):r.startsWith('imprimer-')?vPrint(r.slice(9)):vTaches();
+ page=cdtMob()?(r==='dossiers'?vDossiersMob():r==='compte'?vCompte():r==='planning'?vPlanMob():r==='agenda'?vAgenda(true):r.startsWith('dossier-')&&get('dossiers',r.slice(8))?vVisiteMob(get('dossiers',r.slice(8))):r.startsWith('rv-')?vRV(r.slice(3)):r.startsWith('pvr-')?vPVR(r.slice(4)):vVisites()):r==='accueil'?vAccueil():r==='agenda'?vAgenda(false):r==='jour'?vJour():r==='plus'?vPlus():r==='demandes'?(ui.dtab='afaire',vDossiers()):r==='dossiers'?vDossiers():r==='lycees'?vLycees():r==='planning'?vPlanning():r==='equipe'?vEquipe():r==='commandes'?vCommandes():r==='stats'?vStats():r==='points'?vPointsAll():r.startsWith('rapport-')?vRapport(r.slice(8)):r.startsWith('levee-')?vLevee(r.slice(6)):r.startsWith('rv-')?vRV(r.slice(3)):r.startsWith('pvr-')?vPVR(r.slice(4)):r==='telephone'?(ui.pmode==='cdt'?phoneHead()+cdtPreview():vPhone(true)):r.startsWith('dossier-')?vDossier(r.slice(8)):r.startsWith('imprimer-')?vPrint(r.slice(9)):vTaches();
  }catch(e){console.error(e);page=`<div class="card" style="max-width:640px"><h2>Cette page ne s’affiche pas</h2><div>Une donnée de ce dossier pose problème. Envoyez une capture de ce message pour la correction :</div><pre style="white-space:pre-wrap;font-size:12px;background:var(--line2);padding:8px;border-radius:8px">${esc(r)}\n${esc(e&&e.message||e)}\n${esc((e&&e.stack||'').split('\n').slice(1,3).join('\n'))}</pre><a class="btn" href="#dossiers">Retour aux dossiers</a></div>`}
  m.innerHTML=page+(cdtMob()?bnavHtml():'');
  labelStack();showPage();
@@ -1113,6 +1156,7 @@ H('[data-trundo]',el=>{editC(el.dataset.trundo,c=>{const t={...(c.trav||{})};t.e
 H('[data-a="notifon"]',()=>{if(!('Notification' in window))return;Notification.requestPermission().then(p=>{if(p==='granted'){const o={body:'Vous serez prévenu quand un technicien coche une tâche avec photo.',icon:'logo.png'};(swReg?swReg.showNotification('Notifications activées',o):Promise.reject()).catch(()=>{try{new Notification('Notifications activées',o)}catch(e){}})}render()})}),
 H('[data-toastgo]',el=>{const t=$('toast');if(t)t.className='';const id=el.dataset.toastgo;if(cdtMob())ui.mdt={id,t:'faites'};else ui.dt='trav';location.hash='dossier-'+id;render()}),
 H('[data-toastx]',()=>{const t=$('toast');if(t)t.className=''}),
+H('[data-sy]',el=>{ui.sy=el.dataset.sy;render()}),
 H('[data-mdt]',el=>{const [id,t]=el.dataset.mdt.split('|');ui.mdt={id,t};render()}),
 H('[data-tv]',el=>{ui.tv=el.dataset.tv;render()}),
 H('[data-a="heures"]',()=>{const t=curTech(),td=iso(TODAY);put('heures',{id:t+'_'+td,tech:t,date:td,h:num($('hj').value)});ui.msg='Heures enregistrées.';ui.tv='jour';render()}),
@@ -1199,3 +1243,6 @@ function initSig(){const c=$('sig');if(!c)return;sigDrawn=false;const r=c.getBou
 
 render();initStore();
 }
+/* infobulle des graphiques */
+(function(){let tip=null;document.addEventListener('mousemove',e=>{const el=e.target.closest&&e.target.closest('[data-tip]');if(!tip){tip=document.createElement('div');tip.id='vtip';document.body.appendChild(tip)}
+ if(!el){tip.style.opacity=0;return}tip.textContent=el.getAttribute('data-tip');tip.style.opacity=1;const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8),y=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8);tip.style.left=x+'px';tip.style.top=y+'px'})})();

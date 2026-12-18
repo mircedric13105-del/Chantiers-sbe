@@ -179,3 +179,23 @@ body.cm #toast{left:12px;right:12px;bottom:86px;max-width:none}
 .cgadd{display:block;margin-top:4px;border:1px dashed var(--line);background:none;color:var(--mut);font:inherit;font-size:11px;border-radius:6px;padding:2px 6px;cursor:pointer;opacity:0;transition:opacity .15s}
 .cell:hover .cgadd,.cgadd:focus{opacity:1}
 @media (hover:none){.cgadd{opacity:.7}}
+.stg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin-bottom:16px}.stg>.card{margin:0}@media (max-width:1100px){.stg{grid-template-columns:1fr}}
+.pie{display:grid;grid-template-columns:minmax(130px,170px) minmax(0,1fr);gap:18px;align-items:center;margin:12px 0}
+.pie svg{width:100%;height:auto}
+.pie path{stroke:var(--card,#fff);stroke-width:2;stroke-linejoin:round;cursor:pointer;transition:opacity .15s}
+.pie svg:hover path{opacity:.55}.pie svg path:hover{opacity:1}
+.pielab{font-size:12px;font-weight:700;fill:#fff;text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:2px}
+.plg{display:grid;gap:6px;font-size:13px}
+.plr{display:grid;grid-template-columns:12px minmax(0,1fr) auto 40px;gap:8px;align-items:center}
+.plr i{width:12px;height:12px;border-radius:3px}.plr b{text-align:right;white-space:nowrap}.plr .mut{text-align:right}
+.pll small{display:block;color:var(--mut);font-size:11px}
+.plt{border-top:1px solid var(--line);padding-top:6px;margin-top:2px}
+.mrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 60px;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line2);text-decoration:none;color:inherit}
+.mrow:hover{background:var(--line2)}
+.mn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb{position:relative;height:10px;background:var(--line2);border-radius:5px}
+.mb>span{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.mb>i{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--txt,#1d1d1b)}
+.mv{text-align:right}
+#vtip{position:fixed;z-index:9999;pointer-events:none;background:#1d1d1b;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;max-width:300px;opacity:0;transition:opacity .1s}
+@media (max-width:700px){.pie{grid-template-columns:1fr}.pie svg{max-width:220px;margin:auto}}
