@@ -176,3 +176,6 @@ html:has(body.cm){scroll-padding-bottom:110px}body.cm main{padding-bottom:96px}b
 #toast.on{transform:none}
 body.cm #toast{left:12px;right:12px;bottom:86px;max-width:none}
 .reste{margin-top:4px;font-size:13px;color:var(--r);background:var(--r-l,#fde8e6);border-radius:6px;padding:4px 8px;max-width:340px}
+.cgadd{display:block;margin-top:4px;border:1px dashed var(--line);background:none;color:var(--mut);font:inherit;font-size:11px;border-radius:6px;padding:2px 6px;cursor:pointer;opacity:0;transition:opacity .15s}
+.cell:hover .cgadd,.cgadd:focus{opacity:1}
+@media (hover:none){.cgadd{opacity:.7}}
