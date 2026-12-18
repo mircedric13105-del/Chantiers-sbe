@@ -436,6 +436,13 @@ function pieSvg(D,fmt){const tot=D.reduce((a,x)=>a+x.v,0);if(!tot)return '<div c
  return `<div class="pie"><svg viewBox="0 0 200 200" role="img" aria-label="${esc(D.map(x=>`${x.lb} ${fmt(x.v)}`).join(', '))}">${sl}</svg>
  <div class="plg">${D.map(x=>`<div class="plr" data-tip="${esc(x.lb+' : '+fmt(x.v)+(x.sub?' · '+x.sub:''))}"><i style="background:${x.col}"></i><span class="pll">${esc(x.lb)}${x.sub?`<small>${esc(x.sub)}</small>`:''}</span><b>${fmt(x.v)}</b><span class="mut">${fr(tot?x.v/tot*100:0,0)} %</span></div>`).join('')}
  <div class="plr plt"><i></i><span class="pll">Total</span><b>${fmt(tot)}</b><span></span></div></div></div>`}
+/* heures réelles d'un chantier : jours passés = heures pointées par le technicien (réparties si plusieurs chantiers ce jour-là), sinon heures du planning ; jours à venir = planning */
+function hReel(did){const td=iso(TODAY);let fait=0,avenir=0,pointe=0;const A=all('affect');
+ A.filter(a=>a.doss===did).forEach(a=>{if(a.date>td){avenir+=a.h||0;return}
+  const hp=get('heures',a.tech+'_'+a.date);if(hp&&hp.h!=null&&hp.h!==''){const tot=A.filter(x=>x.tech===a.tech&&x.date===a.date).reduce((s,x)=>s+(x.h||0),0)||1;const v=num(hp.h)*(a.h||0)/tot;fait+=v;pointe+=v}else fait+=a.h||0});
+ return {fait,avenir,pointe,plan:fait+avenir}}
+function rentaReel(d){const f=fapv(d.fapv);if(!f)return null;const F=d.fapv,hF=(F.hc||0)+(F.hch||0),h=hReel(d.id),taux=hF?f.mo/hF:60,fini=d.etape>=6,hT=!h.plan?hF:fini?h.plan:h.plan+Math.max(0,hF-h.plan),moR=hT*taux,prcR=f.prc-f.mo+moR,mb=d.fapv.pv-prcR;
+ return {mb,mbp:mb/d.fapv.pv*100,hF,hT,h,f,fini,ecart:hT-hF}}
 const fdet=f=>f&&f.pv&&((f.hc||0)+(f.hch||0)+(f.fo||0)+(f.pan||0)+(f.moy||0)+(f.fch||0)+(f.st||0)+((f.sts||[]).length)>0);
 function vStats(){const yr=d=>String(d.devisEnv||d.recu||d.cree||'').slice(0,4);
  const A0=all('dossiers').filter(d=>inZf(dzone(d)));const ys=[...new Set(A0.map(yr).filter(Boolean))].sort().reverse();
@@ -446,7 +453,9 @@ function vStats(){const yr=d=>String(d.devisEnv||d.recu||d.cree||'').slice(0,4);
  const av=G.map(([lb,f,col])=>{const L=ch.filter(f);return {lb,col,v:L.reduce((a,d)=>a+pv(d),0),sub:L.length+' chantier'+(L.length>1?'s':'')}});
  const avn=G.map(([lb,f,col])=>({lb,col,v:ch.filter(f).length}));
  // 2. rentabilité des chantiers
- const R=ch.filter(d=>fdet(d.fapv)).map(d=>({d,f:fapv(d.fapv)})),sans=ch.length-R.length;
+ const fap=ui.sm==='fapv';const R=ch.filter(d=>fdet(d.fapv)).map(d=>{const r=rentaReel(d);return {d,r,f:fap?r.f:{mb:r.mb,mbp:r.mbp}}}),sans=ch.length-R.length;
+ const HH=ch.map(d=>({d,h:hReel(d.id),e:hEst(d)}));const hf=HH.reduce((a,x)=>a+x.h.fait,0),ha=HH.reduce((a,x)=>a+x.h.avenir,0),hr=HH.reduce((a,x)=>a+Math.max(0,x.e-x.h.plan),0);
+ const hp=[{lb:'Heures faites',col:SC[5],v:hf,sub:'pointées ou prévues au planning, jours passés'},{lb:'Planifiées à venir',col:SC[0],v:ha},{lb:'Reste à planifier',col:SC[1],v:hr,sub:'heures FAPV pas encore au planning'}];
  const B=[['Objectif atteint (≥ 21,2 %)',x=>x.f.mbp>=21.2-1e-9,SC[5]],['Correcte (10 à 21,2 %)',x=>x.f.mbp>=10&&x.f.mbp<21.2-1e-9,SC[3]],['Faible (0 à 10 %)',x=>x.f.mbp>=0&&x.f.mbp<10,SC[1]],['Perte (marge négative)',x=>x.f.mbp<0,SC[7]]];
  const rb=B.map(([lb,f,col])=>({lb,col,v:R.filter(f).length}));
  const mbT=R.reduce((a,x)=>a+x.f.mb,0),pvT=R.reduce((a,x)=>a+pv(x.d),0);
@@ -459,15 +468,16 @@ function vStats(){const yr=d=>String(d.devisEnv||d.recu||d.cree||'').slice(0,4);
  const dec=dv[2].v+dv[3].v;
  const top=R.slice().sort((a,b)=>a.f.mbp-b.f.mbp);
  return `<div class="head"><h1>Statistiques</h1></div>
- <div class="chips">${zoneChips()}<span style="flex:1"></span>${['',...ys].map(y=>`<button class="chip ${(ui.sy||'')===y?'on':''}" data-sy="${y}">${y||'Toutes les années'}</button>`).join('')}</div>
+ <div class="chips">${zoneChips()}<span style="flex:1"></span>${[['','Selon planning et heures passées'],['fapv','Selon la FAPV du devis']].map(([k,v])=>`<button class="chip ${(ui.sm||'')===k?'on':''}" data-sm="${k}">${v}</button>`).join('')}<span style="width:14px"></span>${['',...ys].map(y=>`<button class="chip ${(ui.sy||'')===y?'on':''}" data-sy="${y}">${y||'Toutes les années'}</button>`).join('')}</div>
  <div class="stg">
   <div class="card"><h2>Travaux : à faire, en cours, terminés</h2><div class="mut">Chantiers acceptés, en montant HT des devis.</div>${pieSvg(av,eurk)}<div class="mut" style="font-size:13px">En nombre : ${avn.map(x=>`${x.lb.split(' (')[0].toLowerCase()} ${x.v}`).join(' · ')}.</div></div>
-  <div class="card"><h2>Rentabilité des chantiers</h2><div class="mut">Taux de marge brute selon la FAPV (objectif 21,2 %), en nombre de chantiers.</div>${pieSvg(rb,v=>String(v))}<div class="mut" style="font-size:13px">${R.length?`Marge brute totale : <b>${eurk(mbT)}</b> sur ${eurk(pvT)} HT, soit <b>${fr(pvT?mbT/pvT*100:0,1)} %</b>.`:''}${sans?` ${sans} chantier${sans>1?'s':''} sans FAPV détaillée (non compté${sans>1?'s':''}).`:''}</div></div>
-  <div class="card"><h2>Rentabilité par zone</h2><div class="mut">Part de la marge brute (€) apportée par chaque zone.</div>${pieSvg(rz,eurk)}</div>
+  <div class="card"><h2>Avancement en heures</h2><div class="mut">Chantiers acceptés : heures déjà passées, planifiées et restant à planifier.</div>${pieSvg(hp,v=>fr(v,0)+' h')}</div>
+  <div class="card"><h2>Rentabilité des chantiers</h2><div class="mut">${fap?'Taux de marge brute prévu dans la FAPV':'Taux de marge brute recalculé avec les heures réellement passées et planifiées (au lieu des heures de la FAPV)'} – objectif 21,2 %, en nombre de chantiers.</div>${pieSvg(rb,v=>String(v))}<div class="mut" style="font-size:13px">${R.length?`Marge brute totale : <b>${eurk(mbT)}</b> sur ${eurk(pvT)} HT, soit <b>${fr(pvT?mbT/pvT*100:0,1)} %</b>.`:''}${sans?` ${sans} chantier${sans>1?'s':''} sans FAPV détaillée (non compté${sans>1?'s':''}).`:''}</div></div>
+  <div class="card"><h2>Rentabilité par zone</h2><div class="mut">Part de la marge brute (€) apportée par chaque zone${fap?' (FAPV)':' (heures réelles et planifiées)'}.</div>${pieSvg(rz,eurk)}</div>
   <div class="card"><h2>Devis</h2><div class="mut">Montant HT des devis envoyés selon leur réponse.</div>${pieSvg(dv,eurk)}<div class="mut" style="font-size:13px">${dec?`Taux de transformation (acceptés / réponses reçues) : <b>${fr(dv[2].v/dec*100,0)} %</b> en montant.`:''}</div></div>
  </div>
- <div class="card"><h2>Marge par chantier</h2><div class="mut" style="margin-bottom:8px">Du moins rentable au plus rentable. Le trait marque l’objectif de 21,2 %.</div>
- ${top.map(x=>{const l=lyc(x.d.lyc),p=x.f.mbp,w=p<0?4:Math.max(1,Math.min(100,p/40*100));return `<a class="mrow" href="#dossier-${x.d.id}" data-tip="${esc(`${l.nom} – ${x.d.objet} : marge ${eurk(x.f.mb)} sur ${eurk(pv(x.d))} HT (${fr(p,1)} %)`)}"><span class="mn"><b>${esc(l.nom)}</b> <span class="mut">${esc(objCourt(x.d.objet,l))}</span></span><span class="mb"><span style="width:${w}%;background:${p<0?SC[7]:p<10?SC[1]:p<21.2-1e-9?SC[3]:SC[5]}"></span><i style="left:${21.2/40*100}%"></i></span><b class="mv">${fr(p,1)} %</b></a>`}).join('')||'<div class="mut">Aucun chantier accepté avec une FAPV détaillée.</div>'}</div>`}
+ <div class="card"><h2>Marge par chantier</h2><div class="mut" style="margin-bottom:8px">Du moins rentable au plus rentable${fap?' (FAPV)':', avec les heures passées et planifiées'}. Le trait marque l’objectif de 21,2 %. Entre parenthèses : la marge prévue dans la FAPV et les heures.</div>
+ ${top.map(x=>{const l=lyc(x.d.lyc),p=x.f.mbp,w=p<0?4:Math.max(1,Math.min(100,p/40*100));return `<a class="mrow" href="#dossier-${x.d.id}" data-tip="${esc(`${l.nom} – ${x.d.objet} : marge ${eurk(x.f.mb)} sur ${eurk(pv(x.d))} HT (${fr(p,1)} %)`)}"><span class="mn"><b>${esc(l.nom)}</b> <span class="mut">${esc(objCourt(x.d.objet,l))}</span><small class="mut mh">FAPV ${fr(x.r.f.mbp,1)} % · ${fr(x.r.h.fait,0)} h passées${x.r.h.avenir?' + '+fr(x.r.h.avenir,0)+' h prévues':''} / ${fr(x.r.hF,0)} h FAPV${x.r.h.plan&&Math.abs(x.r.ecart)>=0.5?` <b style="color:${x.r.ecart>0?'var(--r)':'var(--g)'}">(${x.r.ecart>0?'dépassement +':'gain '}${fr(Math.abs(x.r.ecart),0)} h)</b>`:''}${x.r.fini?'':' · <i>non terminé</i>'}</small></span><span class="mb"><span style="width:${w}%;background:${p<0?SC[7]:p<10?SC[1]:p<21.2-1e-9?SC[3]:SC[5]}"></span><i style="left:${21.2/40*100}%"></i></span><b class="mv">${fr(p,1)} %</b></a>`}).join('')||'<div class="mut">Aucun chantier accepté avec une FAPV détaillée.</div>'}</div>`}
 function vCommandes(){const L=all('dossiers').filter(d=>(d.panier||[]).length&&d.etape<7&&inZf(dzone(d)));
  const c={afaire:0,partiel:0,commande:0,livre:0};L.forEach(d=>d.panier.forEach(p=>c[p.st]=(c[p.st]||0)+1));
  return `<div class="head"><h1>Commandes à faire</h1></div><div class="chips">${zoneChips()}</div>
@@ -1156,6 +1166,7 @@ H('[data-trundo]',el=>{editC(el.dataset.trundo,c=>{const t={...(c.trav||{})};t.e
 H('[data-a="notifon"]',()=>{if(!('Notification' in window))return;Notification.requestPermission().then(p=>{if(p==='granted'){const o={body:'Vous serez prévenu quand un technicien coche une tâche avec photo.',icon:'logo.png'};(swReg?swReg.showNotification('Notifications activées',o):Promise.reject()).catch(()=>{try{new Notification('Notifications activées',o)}catch(e){}})}render()})}),
 H('[data-toastgo]',el=>{const t=$('toast');if(t)t.className='';const id=el.dataset.toastgo;if(cdtMob())ui.mdt={id,t:'faites'};else ui.dt='trav';location.hash='dossier-'+id;render()}),
 H('[data-toastx]',()=>{const t=$('toast');if(t)t.className=''}),
+H('[data-sm]',el=>{ui.sm=el.dataset.sm;render()}),
 H('[data-sy]',el=>{ui.sy=el.dataset.sy;render()}),
 H('[data-mdt]',el=>{const [id,t]=el.dataset.mdt.split('|');ui.mdt={id,t};render()}),
 H('[data-tv]',el=>{ui.tv=el.dataset.tv;render()}),
