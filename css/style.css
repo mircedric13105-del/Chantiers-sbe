@@ -199,3 +199,4 @@ body.cm #toast{left:12px;right:12px;bottom:86px;max-width:none}
 .mv{text-align:right}
 #vtip{position:fixed;z-index:9999;pointer-events:none;background:#1d1d1b;color:#fff;font-size:12px;padding:6px 9px;border-radius:6px;max-width:300px;opacity:0;transition:opacity .1s}
 @media (max-width:700px){.pie{grid-template-columns:1fr}.pie svg{max-width:220px;margin:auto}}
+.hbr{gap:10px;padding:6px 0;border-bottom:1px solid var(--line2);align-items:center}
